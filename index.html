@@ -6416,7 +6416,7 @@ function hqFailToArchive(id){if(!hqStageOwnerCheck())return;const p=shared.find(
 }
 function hqStageActions(p){if(me?.uid!==OWNER||hqIsArchived(p))return '';
  const stage=hqProgressStage(p);
- if(stage==='flagged')return `<button type="button" class="btn" data-hq-request-deep>📤 Generate Deeper Research Request</button>`;
+ if(stage==='flagged')return `<button type="button" class="btn" data-hq-request-deep="${esc(p.id)}">📤 Generate Deeper Research Request</button>`;
  if(stage==='requested')return `<button type="button" class="btn" data-hq-advance="${esc(p.id)}" data-next="researched">🔍✓ Research returned & uploaded</button>`;
  if(stage==='researched')return `<button type="button" class="btn" data-hq-advance="${esc(p.id)}" data-next="recon">🔭 Mark for Recon</button>`;
  if(stage==='recon')return `<button type="button" class="btn" data-hq-request-pre="${esc(p.id)}">📤 Request Pre-Visit Analysis</button><button type="button" class="btn" data-hq-pre-import>📥 Upload Pre-Visit Analysis</button>${p.hqRecon?.previsitAnalysis?`<button type="button" class="btn" data-hq-print-visit="${esc(p.id)}">🖨 Print Visit Sheet</button>`:''}${p.hqRecon?.postVisitReady?`<button type="button" class="btn primary" data-hq-post-import>📥 Upload Post-Visit Report</button>`:`<button type="button" class="btn" data-hq-visit-complete="${esc(p.id)}">✓ Visit Completed</button>`}<button type="button" class="btn archive" data-hq-fail="${esc(p.id)}">✕ Reject</button>`;
@@ -6697,10 +6697,10 @@ function hqStageHeaderActions(view,properties){if(view==='deep'){
  const count=properties.filter(p=>hqProgressStage(p)==='flagged').length;
  return `${count?`<button type="button" class="btn primary" data-hq-request-deep>📤 Request Deeper Research (${count})</button>`:''}<button type="button" class="btn" data-hq-research-import>📥 Import Returned Research</button>`;
  }if(view==='recon')return `<button type="button" class="btn" data-hq-pre-import>📥 Upload Pre-Visit Analysis</button><button type="button" class="btn" data-hq-post-import>📥 Upload Post-Visit Report</button>`;return ''}
-async function hqRequestDeepResearch(){
+async function hqRequestDeepResearch(propertyId=null){
  if(!hqStageOwnerCheck())return;
- const requested=shared.filter(p=>!hqIsArchived(p)&&hqProgressStage(p)==='flagged');
- if(!requested.length)return alert('No flagged properties remain to request.');
+ const requested=shared.filter(p=>!hqIsArchived(p)&&hqProgressStage(p)==='flagged'&&(propertyId===null||p.id===propertyId));
+ if(!requested.length)return alert(propertyId===null?'No flagged properties remain to request.':'This property is no longer flagged for a Deeper Research request.');
  if(saveBusy||dirtyShared||dirtyMine||ratingsBusy||ratingsDirty)return alert('Let HQ finish saving before exporting the assignment.');
  if(!confirm('Generate a single Deeper Research request for '+requested.length+' flagged propert'+(requested.length===1?'y':'ies')+'? These become research-requested after the JSON is generated.'))return;
  try{
@@ -6711,7 +6711,7 @@ async function hqRequestDeepResearch(){
   queue('shared');render();
  }catch(err){alert('Deeper Research request could not be generated: '+err.message)}
 }
-function hqBindRequestActions(root){root.querySelectorAll('[data-hq-request-deep]').forEach(b=>b.onclick=()=>hqRequestDeepResearch());root.querySelectorAll('[data-hq-research-import]').forEach(b=>b.onclick=()=>$('importResearch')?.click());root.querySelectorAll('[data-hq-request-pre]').forEach(b=>b.onclick=()=>hqRequestPrevisit(b.dataset.hqRequestPre));root.querySelectorAll('[data-hq-pre-import]').forEach(b=>b.onclick=()=>hqChooseReconImport('pre'));root.querySelectorAll('[data-hq-post-import]').forEach(b=>b.onclick=()=>hqChooseReconImport('post'));root.querySelectorAll('[data-hq-print-visit]').forEach(b=>b.onclick=()=>hqPrintVisitGuide(b.dataset.hqPrintVisit));root.querySelectorAll('[data-hq-visit-complete]').forEach(b=>b.onclick=()=>hqMarkVisitCompleted(b.dataset.hqVisitComplete));}
+function hqBindRequestActions(root){root.querySelectorAll('[data-hq-request-deep]').forEach(b=>b.onclick=()=>hqRequestDeepResearch(b.hasAttribute('data-hq-request-deep')&&b.getAttribute('data-hq-request-deep')!==''?b.getAttribute('data-hq-request-deep'):null));root.querySelectorAll('[data-hq-research-import]').forEach(b=>b.onclick=()=>$('importResearch')?.click());root.querySelectorAll('[data-hq-request-pre]').forEach(b=>b.onclick=()=>hqRequestPrevisit(b.dataset.hqRequestPre));root.querySelectorAll('[data-hq-pre-import]').forEach(b=>b.onclick=()=>hqChooseReconImport('pre'));root.querySelectorAll('[data-hq-post-import]').forEach(b=>b.onclick=()=>hqChooseReconImport('post'));root.querySelectorAll('[data-hq-print-visit]').forEach(b=>b.onclick=()=>hqPrintVisitGuide(b.dataset.hqPrintVisit));root.querySelectorAll('[data-hq-visit-complete]').forEach(b=>b.onclick=()=>hqMarkVisitCompleted(b.dataset.hqVisitComplete));}
 
 // v4.9.33 — Field Recon request handoff, validated text-only uploads, and printable guide.
 function hqHighlightItems(p){const items=[];for(const c of masterSections.flatMap(sec=>sec.criteria))for(const [who,account] of [['Rich',richAccount()],['Tiffany',tiffanyAccount()]]){
