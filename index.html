@@ -2502,6 +2502,21 @@ body.hq-details-active #hqSectionNav{display:flex!important}
 #export.hq-backup-ready{animation:hqBackupGlow 2.5s ease-in-out infinite}
 @keyframes hqBackupGlow{0%,100%{box-shadow:0 0 0 0 rgba(216,234,185,0)}50%{box-shadow:0 0 0 5px rgba(216,234,185,.32),0 0 19px rgba(216,234,185,.35)}}
 @media(prefers-reduced-motion:reduce){#export.hq-backup-ready{animation:none;outline:2px solid #d7eab9}}
+</style><style id="hq-v4942-full-research">
+/* The original Worklist card DOM is used in DR, rather than a simplified replica. */
+body[data-hq-view="deep"] #myPropertiesSection,body[data-hq-view="recon"] #myPropertiesSection,body[data-hq-view="finals"] #myPropertiesSection{display:block!important}
+body[data-hq-view="deep"] #cards,body[data-hq-view="recon"] #cards,body[data-hq-view="finals"] #cards{display:grid!important}
+#cards>.card[hidden]{display:none!important}
+.hq4942-stage-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding:10px 0;border-top:1px solid #4a6559}
+.hq4942-stage-label{font-weight:800;color:#a5d5ef}
+.hq4942-provenance{font-size:11px;color:#d9c189}
+#dreamBigPreview .hq-dream-highlight-bar{cursor:default!important;opacity:.65!important;pointer-events:none!important}
+#dreamBigPreview .hq-dream-flame-only,#dreamBigPreview .dream-partner-rank-summary{display:none!important}
+#dreamBigPreview .dream-card>.hq-dream-bottom-description{align-self:start!important;min-height:0!important}
+#dreamBigPreview .dream-card>.hq-dream-bottom-description>div{min-height:0!important}
+#dreamBigPreview .dream-card>.dream-investment{align-self:start!important}
+@media(min-width:1001px){#dreamBigPreview .dream-card{grid-template-rows:max-content max-content!important;align-content:start!important}#dreamBigPreview .dream-card>.hq-dream-bottom-description{grid-row:2!important;align-self:start!important}}
+body[data-hq-view="deep"] #myPropertiesSection>.sectionbar,body[data-hq-view="recon"] #myPropertiesSection>.sectionbar,body[data-hq-view="finals"] #myPropertiesSection>.sectionbar{display:none!important}
 </style></head><body><!-- HQ staged build: 4.9.35 -->
 <div id="cloudgate" style="position:fixed;inset:0;z-index:999;background:#101716;color:#eef2eb;display:flex;align-items:center;justify-content:center;padding:20px"><div style="max-width:540px;background:#1b2624;padding:30px;border:1px solid #52725e;border-radius:14px"><h2>Hill Country Homestead HQ</h2><p id="gateMessage">Connecting securely…</p><div id="gateActions"></div></div></div><header><div class="hq-header-content"><div class="hq-header-title"><div class="eyebrow">Private property headquarters · two-person edition</div><h1>Hill Country<br/>Homestead HQ</h1><p>One shared watchlist. Two independent opinions. A future village built together.</p><div class="hq-header-meta"><button class="btn hq-refresh-top" id="refreshDashboard" type="button">🔄 Refresh Dashboard</button><span class="hq-version-badge">⚔️ Homestead HQ · v4.9.41</span><button aria-controls="hqWhatsNew" aria-expanded="false" aria-label="View version history" class="hq-version-info" id="hqWhatsNewToggle" title="View version history" type="button">ⓘ</button><details aria-label="Version history" class="hq-whatsnew-popover" id="hqWhatsNew">
 <summary class="hq-whatsnew-title">What’s New · v4.9.41</summary>
@@ -6780,6 +6795,58 @@ document.addEventListener('focusout',event=>{const button=event.target.closest?.
 document.addEventListener('click',event=>{const button=event.target.closest?.('[data-hq-flame-pop-id]');if(button){event.preventDefault();if(hqFlamePinned&&hqFlameAnchor===button){hqHideFlamePortal(true);return}hqOpenFlamePortal(button,true);return}if(!event.target.closest?.('.hq-flame-portal'))hqHideFlamePortal(true)});
 document.addEventListener('keydown',event=>{if(event.key==='Escape')hqHideFlamePortal(true)});
 
+
+// v4.9.42 — Full-fidelity Deeper Research cards reuse the original Worklist renderer.
+// Do not duplicate assessment/ranking/note event handlers or store shadow grades.
+const hq4942BaseRender=render;
+function hq4942StageCards(view){
+ if(!ready||!['deep','recon','finals'].includes(view))return;
+ const group=$('group'),oldGroup=group?.value;
+ if(group)group.value=view==='deep'?'deep-view':view==='recon'?'recon-view':'finals-view';
+ // The original card builder is authoritative for all personal edits, grade widgets,
+ // notes, highlights, rank persistence, Couch Mode and full Details navigation.
+ hqPreProgressRender();
+ if(group)group.value=oldGroup;
+ hqDecorateWorklist();
+ const root=$('hqProgressWorkspace');
+ if(!root)return;
+ hqRenderStageWorkspace(view);
+ const grid=root.querySelector('.hq-stage-grid');if(grid)grid.style.display='none';
+ const section=$('myPropertiesSection'),cards=$('cards');
+ section?.classList.remove('hidden');cards?.classList.remove('hidden');
+ if(!cards)return;
+ for(const card of [...cards.querySelectorAll(':scope > .card')]){
+   const id=card.querySelector('[data-open-details]')?.dataset.openDetails;
+   const prop=shared.find(x=>x.id===id);if(!prop)continue;
+   const level=hqProgressLevel(prop);
+   const allowed=view==='deep'?level>=1:view==='recon'?level>=4&&level<6:hqProgressStage(prop)==='finals';
+   card.hidden=!allowed||((hqStageSourceChoice[view]==='dream')&&!prop.dreamBigOrigin)||((hqStageSourceChoice[view]==='worklist')&&!!prop.dreamBigOrigin);
+   card.dataset.hqStageOrigin=prop.dreamBigOrigin?'dream':'worklist';
+   const main=card.querySelector('.cardmain');if(!main)continue;
+   const actions=document.createElement('div');actions.className='hq4942-stage-actions';
+   actions.innerHTML=`<span class="hq4942-stage-label">${esc(HQ_STAGE_LABELS[hqProgressStage(prop)])}</span>${hqStageActions(prop)}${prop.dreamBigOrigin?'<span class="hq4942-provenance">✦ DREAM BIG origin · Full Master Assessment enabled</span>':''}`;
+   main.append(actions);
+ }
+ hqBindStageActions(cards);
+ const tabs=root.querySelectorAll('[data-hq-stage-source]');
+ tabs.forEach(btn=>btn.onclick=()=>{hqStageSourceChoice[view]=btn.dataset.hqStageSource;hq4942StageCards(view)});
+}
+render=function(){
+ if(['deep','recon','finals'].includes(currentView)){
+   hq4942StageCards(currentView);hqUpdateViews(currentView);return;
+ }
+ hq4942BaseRender();
+};
+const hq4942BaseSwitch=switchView;
+switchView=function(view){
+ hq4942BaseSwitch(view);
+ if(['deep','recon','finals'].includes(view))hq4942StageCards(view);
+};
+// Discovery cards intentionally have no Highlights popup; activation begins in Deeper Research.
+document.addEventListener('click',e=>{
+ const button=e.target.closest?.('#dreamBigPreview .hq-dream-highlight-bar');
+ if(button){e.preventDefault();e.stopImmediatePropagation();}
+},true);
 </script><script>
 /* v3.7.37: Display-only resolution upgrade including DREAM BIG cards. No Firestore writes or import changes.
    Probe alternate sizes in the visitor's browser; accept only genuinely larger loaded images.
