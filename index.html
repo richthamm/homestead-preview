@@ -5065,6 +5065,7 @@ function renderPropertyDetails() {
 
 
     </div><div class="hq-detail-media"><div class="hq-detail-photo" aria-label="Main property photograph">${/^https:\/\//i.test(p.photoUrl||'')?`<img src="${safeUrl(p.photoUrl)}" alt="Main listing photo for ${esc(p.address)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="hq-photo-placeholder" hidden>Photo unavailable</span>`:`<span class="hq-photo-placeholder">Photo unavailable</span>`}<button type="button" class="hq492-photo-prev" aria-label="Previous photo" id="hq492PhotoPrev">❮</button><button type="button" class="hq492-photo-next" aria-label="Next photo" id="hq492PhotoNext">❯</button><span class="hq492-photo-count" id="hq492PhotoCount">${hqGalleryPhotos(p).length?'1/'+hqGalleryPhotos(p).length:'0/0'}</span><span class="hq-photo-caption">Tap photo to open gallery</span></div><button type="button" class="btn hq-gallery-open" id="detailGalleryTop">ABOUT PROPERTY - per agent</button><div class="hq-detail-aerial"><div class="hq-detail-aerial-label">Aerial view · Property boundaries</div>${cardAerial(p)}</div></div><div class="hq-detail-right"><div class="hq-detail-notes"><div class="hq-note-rich"><label><span>Rich's Notes at a glance</span><small>${me.uid===OWNER?'Editable':'Read only'}</small></label><textarea ${me.uid===OWNER?'id="detailMyNotes"':'readonly'} placeholder="Rich's observations…">${esc(notesOf(me.uid===OWNER?mine:other,p.id))}</textarea></div><div class="hq-note-tiffany"><label><span>Tiffany's Notes at a glance</span><small>${me.uid!==OWNER||hqJointEditing()?'Editable':'Read only'}</small></label><textarea ${me.uid!==OWNER?'id="detailMyNotes"':hqJointEditing()?'id="detailCouchNotes"':'readonly'} placeholder="Tiffany's observations…">${esc(notesOf(me.uid===OWNER?other:mine,p.id))}</textarea></div></div><div class="hq-detail-progress">${dualBars(allTopicStats(p),p)}${p.dreamBigOrigin?'<div class="hq-dream-detail-origin">✦ DREAM BIG · Origin</div>':''}</div></div><div class="hq-detail-toolbar"><div class="detail-actions">${personalClassControls(p)}<button class="btn hq492-reject" id="hq492DetailReject" type="button">✕ Reject</button><a class="btn primary" href="${safeUrl(p.url)}" target="_blank" rel="noopener noreferrer">Open Original Listing ↗</a><button class="btn" type="button" id="detailResearch">${p.deepResearch?'🚩 Remove Research Flag':'🚩 Flag for Research'}</button></div></div>${discoveryTagged(p)?`<div class="hq-detail-review" aria-label="Personal New Discovery review"><span class="hq-detail-review-title">✦ New Discovery</span><span class="hq-detail-review-status">${esc(reviewStatus(p))}</span><button class="hq-review-btn ${hasReviewed(mine,p.id)?'is-complete':''}" type="button" id="detailReviewed">${hasReviewed(mine,p.id)?'↩ Reopen my review':'✓ Mark Reviewed as '+(me.uid===OWNER?'Rich':'Tiffany')}</button>${hqJointEditing()?`<button class="hq-review-btn" type="button" id="detailPartnerReviewed">${hasReviewed(other,p.id)?'↩ Reopen Tiffany review':'✓ Mark Reviewed as Tiffany'}</button>`:''}</div>`:''}</div></div><div class="hq-detail-divider" id="hqDetailDivider" role="separator" aria-label="Resize top information panel and bottom assessment panel" aria-orientation="horizontal" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50" tabindex="0"><span class="hq-detail-divider-grip" aria-hidden="true"></span></div><div class="hq-detail-scroll" id="detailAssessmentScroll">
+    ${p.hqDRResearchJson?`<details class="details-section"><summary>🔍 Brok Deeper Research · ${esc(p.hqDRCriteriaCount||0)} criteria</summary><div class="details-body"><p class="small">Imported: ${esc(p.hqDRImportedAt||'unknown')} · Findings are evidence, not automatic grades.</p>${p.hqDRAerialUrl?`<p><a href="${safeUrl(p.hqDRAerialUrl)}" target="_blank" rel="noopener">🛰️ Open aerial image (USGS historical reference)</a></p><img src="${safeUrl(p.hqDRAerialUrl)}" alt="Historical aerial reference" loading="lazy" style="max-width:100%;height:auto;border-radius:8px">`:''}${(()=>{try{const r=JSON.parse(p.hqDRResearchJson);return (r.findings?.masterAssessment?.criteria||[]).map(c=>`<details><summary>${esc(c.displayNumber||'')} · ${esc(c.label||c.criterionId)} — ${esc(c.researchStatus||'')}</summary><p>${esc(c.evaluation||'No finding')}</p><p class="small">Sources: ${esc((c.sourceIds||[]).join(', '))} · Checked: ${esc(c.checkedAt||'unknown')}</p><p class="small">Remaining: ${esc(c.remainingGap||'Not documented')}</p></details>`).join('')}catch(e){return '<p>Research is stored but could not be displayed.</p>'}})()}</div></details>`:''}
     <details class="details-section"><summary>⚔️ Master Property Assessment</summary><div class="details-body">
       <div class="detail-meta"><strong id="detailScoreTotal">—</strong><span id="detailScoreCount"></span></div>
       <button type="button" class="btn primary" id="hq492InfoReference">ℹ Informational Assessments</button>
@@ -6695,7 +6696,7 @@ async function hqFlagDreamForResearch(id){
 }
 function hqStageHeaderActions(view,properties){if(view==='deep'){
  const count=properties.filter(p=>hqProgressStage(p)==='flagged').length;
- return `${count?`<button type="button" class="btn primary" data-hq-request-deep>📤 Request Deeper Research (${count})</button>`:''}<button type="button" class="btn" data-hq-research-import>📥 Import Returned Research</button>`;
+ return `${count?`<button type="button" class="btn primary" data-hq-request-deep>📤 Request Deeper Research (${count})</button>`:''}<button type="button" class="btn" data-hq-research-import>📥 DR Import (Val Reviewed)</button>`;
  }if(view==='recon')return `<button type="button" class="btn" data-hq-pre-import>📥 Upload Pre-Visit Analysis</button><button type="button" class="btn" data-hq-post-import>📥 Upload Post-Visit Report</button>`;return ''}
 async function hqRequestDeepResearch(propertyId=null){
  if(!hqStageOwnerCheck())return;
@@ -6711,7 +6712,122 @@ async function hqRequestDeepResearch(propertyId=null){
   queue('shared');render();
  }catch(err){alert('Deeper Research request could not be generated: '+err.message)}
 }
-function hqBindRequestActions(root){root.querySelectorAll('[data-hq-request-deep]').forEach(b=>b.onclick=()=>hqRequestDeepResearch(b.hasAttribute('data-hq-request-deep')&&b.getAttribute('data-hq-request-deep')!==''?b.getAttribute('data-hq-request-deep'):null));root.querySelectorAll('[data-hq-research-import]').forEach(b=>b.onclick=()=>$('importResearch')?.click());root.querySelectorAll('[data-hq-request-pre]').forEach(b=>b.onclick=()=>hqRequestPrevisit(b.dataset.hqRequestPre));root.querySelectorAll('[data-hq-pre-import]').forEach(b=>b.onclick=()=>hqChooseReconImport('pre'));root.querySelectorAll('[data-hq-post-import]').forEach(b=>b.onclick=()=>hqChooseReconImport('post'));root.querySelectorAll('[data-hq-print-visit]').forEach(b=>b.onclick=()=>hqPrintVisitGuide(b.dataset.hqPrintVisit));root.querySelectorAll('[data-hq-visit-complete]').forEach(b=>b.onclick=()=>hqMarkVisitCompleted(b.dataset.hqVisitComplete));}
+// v4.9.47 — Deeper Research imports a single Val-reviewed research + gallery JSON.
+// Uses the same validation and merge policy as the established Val research importer,
+// but requires existing property IDs and verifies the persisted cloud records.
+let hqDRFileInput=null;
+function hqDRChooseFile(){
+ if(!hqStageOwnerCheck())return;
+ if(saveBusy||dirtyShared||dirtyMine||ratingsBusy||ratingsDirty)return alert('Wait for cloud saves before importing.');
+ if(!hqDRFileInput){
+  hqDRFileInput=document.createElement('input');hqDRFileInput.type='file';hqDRFileInput.accept='.json,application/json';hqDRFileInput.hidden=true;
+  document.body.append(hqDRFileInput);hqDRFileInput.addEventListener('change',hqDRFileSelected);
+ }
+ hqDRFileInput.value='';hqDRFileInput.click();
+}
+async function hqDRFileSelected(e){
+ const file=e.target.files?.[0];if(!file)return;
+ let dialog;
+ try{
+  if(file.size>2000000)throw Error('Reviewed research file exceeds 2 MB.');
+  const payload=JSON.parse(await file.text());
+  const items=checkResearchFile(payload);
+  const galleries=payload.drGalleries;
+  if(!Array.isArray(galleries))throw Error('DR Import requires a complete Val-reviewed package with drGalleries (use an empty array if no images were found).');
+  const galleryIds=new Set();
+  for(const g of galleries){
+   if(!g||typeof g.propertyId!=='string'||!Array.isArray(g.photos))throw Error('Invalid DR gallery entry.');
+   if(galleryIds.has(g.propertyId))throw Error('Duplicate DR gallery for '+g.propertyId);
+   galleryIds.add(g.propertyId);
+   if(!items.some(p=>p.id===g.propertyId))throw Error('Gallery does not match a reviewed property: '+g.propertyId);
+   if(g.photos.length>150)throw Error('More than 150 photos for '+g.propertyId);
+   if(hqGalleryNormalize(g.photos).length!==g.photos.length)throw Error('Gallery has duplicate or invalid photo URLs for '+g.propertyId);
+  }
+  if(!items.length)throw Error('No reviewed property records were found.');
+  const ids=new Set();
+  for(const incoming of items){
+   if(!incoming.id)throw Error('Deeper Research requires an existing HQ property ID: '+incoming.address);
+   if(ids.has(incoming.id))throw Error('Duplicate property ID: '+incoming.id);ids.add(incoming.id);
+   const existing=shared.find(p=>p.id===incoming.id);
+   if(!existing)throw Error('Property ID not found in HQ: '+incoming.id+'. No property will be created.');
+   if(identityKey(existing)!==identityKey(incoming))throw Error('ID/address mismatch for '+incoming.address);
+  }
+  const galleryPlan=[];
+  for(const incoming of items){
+   const g=galleries.find(x=>x.propertyId===incoming.id);
+   if(!g)continue;
+   const existing=shared.find(p=>p.id===incoming.id);
+   const old=await hqGalleryLoad(incoming.id);
+   const merged=hqGalleryNormalize([...old,...(Array.isArray(existing.details?.photos)?existing.details.photos:[]),...g.photos]);
+   if(merged.length>150)throw Error('Combined gallery exceeds 150 photos for '+incoming.address);
+   galleryPlan.push({id:incoming.id,address:incoming.address,old,merged,added:merged.length-old.length});
+  }
+  const preview=planResearchImport(items,shared);
+  if(preview.some(x=>x.type==='new'))throw Error('Deeper Research cannot create new properties.');
+  dialog=document.createElement('dialog');
+  dialog.style.cssText='width:min(760px,94vw);max-height:85vh;overflow:auto;background:#192720;color:#eef2eb;border:1px solid #829e89;border-radius:12px;padding:20px';
+  dialog.innerHTML='<h3>📥 DR Import — Val Reviewed Research</h3><p>Accepts one complete Val-reviewed DR JSON containing research and gallery URLs. Uses HQ’s established research merge rules. No new properties, grades, rankings, personal notes or manually chosen photos will be imported.</p>'+
+   preview.map(x=>'<p><strong>'+esc(x.address)+'</strong> · '+esc(x.type)+' · '+esc(x.changes.join(', ')||'No field changes')+' · '+(galleryPlan.find(g=>g.id===x.id)?.added||0)+' additional gallery URLs</p>').join('')+
+   '<p class="small">Review the changes before confirming. Research evidence is placed in existing HQ fields; no automatic grading or stage advancement. Photo URLs are included in this one import; historical images are not verified as current. Existing selections remain unchanged.</p><div class="actionline"><button type="button" class="btn primary" id="hqDRConfirm">Confirm DR Import</button><button type="button" class="btn" id="hqDRCancel">Cancel</button></div><p id="hqDRStatus" role="status"></p>';
+  document.body.append(dialog);dialog.showModal();dialog.querySelector('#hqDRCancel').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove());
+  dialog.querySelector('#hqDRConfirm').onclick=async()=>{
+   const btn=dialog.querySelector('#hqDRConfirm'),status=dialog.querySelector('#hqDRStatus');btn.disabled=true;
+   try{
+    if(me?.uid!==OWNER||saveBusy||dirtyShared||dirtyMine||ratingsBusy||ratingsDirty)throw Error('HQ has unsaved changes or your owner session is unavailable.');
+    status.textContent='Applying reviewed research to existing HQ fields…';
+    const timestamp=new Date().toISOString();let expected=[];
+    await runTransaction(db,async tx=>{
+     const snap=await tx.get(sharedRef);if(!snap.exists())throw Error('Main HQ cloud document missing.');
+     const current=decodeSharedFromFirestore(snap.data().properties||[]);
+     for(const incoming of items){const match=current.find(p=>p.id===incoming.id);if(!match||identityKey(match)!==identityKey(incoming))throw Error('Property ID/address changed in cloud: '+incoming.address)}
+     const plan=planResearchImport(items,current);
+     if(plan.some(x=>x.type==='new'))throw Error('Deeper Research cannot create properties.');
+     const byId=new Map(plan.map(x=>[x.id,x.property]));
+     expected=plan.map(x=>({id:x.id,property:x.property,changes:x.changes}));
+     const next=current.map(p=>byId.get(p.id)||p);
+     const encoded=encodeSharedForFirestore(next);
+     if(new TextEncoder().encode(JSON.stringify({...(snap.data()||{}),properties:encoded})).length>920000)throw Error('HQ cloud document is near the Firestore 1 MB limit; nothing was imported.');
+     tx.set(sharedRef,{...(snap.data()||{}),properties:encoded,updatedAt:timestamp});
+    });
+    // Gallery documents are separate Firestore records. Snapshot before writes;
+    // partial gallery failure is explicitly reported and safe to retry.
+    status.textContent='Research saved. Saving gallery URLs…';
+    if(galleryPlan.length)downloadResearchJSON({format:'homestead-dr-gallery-preimport-snapshot-v1',galleries:galleryPlan.map(g=>({propertyId:g.id,photos:g.old}))},'HQ_DR_Galleries_Before_Import_'+timestamp.slice(0,10)+'.json');
+    let gallerySaved=0;
+    for(const gallery of galleryPlan){
+     try{
+      // Re-read and merge to avoid losing photos added since preview.
+      const latest=await hqGalleryLoad(gallery.id);
+      const merged=hqGalleryNormalize([...latest,...gallery.merged]);
+      if(merged.length>150)throw Error('Photo limit exceeded');
+      await hqGallerySave(gallery.id,merged);
+      const persisted=await hqGalleryLoad(gallery.id);
+      if(!gallery.merged.every(photo=>persisted.some(x=>x.url===photo.url)))throw Error('Saved gallery verification failed');
+      gallerySaved++;
+     }catch(error){throw Error('Research was saved; '+gallerySaved+' of '+galleryPlan.length+' galleries verified before failure at '+gallery.address+': '+error.message+'. Retry this same file; URLs are deduplicated.');}
+    }
+    status.textContent='Cloud write completed; verifying saved research…';
+    const verify=await getDocFromServer(sharedRef);
+    if(!verify.exists())throw Error('Cloud document not found during verification.');
+    const saved=decodeSharedFromFirestore(verify.data().properties||[]);
+    const mismatches=[];
+    for(const entry of expected){
+     const actual=saved.find(p=>p.id===entry.id);
+     if(!actual){mismatches.push(entry.id+' (missing)');continue}
+     for(const field of researchFields){
+      if(!sameResearchValue(actual[field],entry.property[field])){mismatches.push(entry.id+' / '+field);break}
+     }
+     if(!sameResearchValue(actual.details,entry.property.details))mismatches.push(entry.id+' / details');
+    }
+    if(mismatches.length)throw Error('Cloud verification mismatch: '+mismatches.join('; ')+'. Check the saved record before retrying.');
+    status.textContent='✓ DR research and '+galleryPlan.length+' galleries saved and verified for '+expected.length+' existing '+(expected.length===1?'property':'properties')+'. No stage or manual grades changed.';
+    shared=saved;render();
+    btn.remove();
+   }catch(err){status.textContent='DR Import stopped or could not be verified: '+err.message;btn.disabled=false}
+  };
+ }catch(err){alert('DR Import rejected: '+err.message);if(dialog?.open)dialog.close()}
+}
+function hqBindRequestActions(root){root.querySelectorAll('[data-hq-request-deep]').forEach(b=>b.onclick=()=>hqRequestDeepResearch(b.hasAttribute('data-hq-request-deep')&&b.getAttribute('data-hq-request-deep')!==''?b.getAttribute('data-hq-request-deep'):null));root.querySelectorAll('[data-hq-research-import]').forEach(b=>b.onclick=()=>hqDRChooseFile());root.querySelectorAll('[data-hq-request-pre]').forEach(b=>b.onclick=()=>hqRequestPrevisit(b.dataset.hqRequestPre));root.querySelectorAll('[data-hq-pre-import]').forEach(b=>b.onclick=()=>hqChooseReconImport('pre'));root.querySelectorAll('[data-hq-post-import]').forEach(b=>b.onclick=()=>hqChooseReconImport('post'));root.querySelectorAll('[data-hq-print-visit]').forEach(b=>b.onclick=()=>hqPrintVisitGuide(b.dataset.hqPrintVisit));root.querySelectorAll('[data-hq-visit-complete]').forEach(b=>b.onclick=()=>hqMarkVisitCompleted(b.dataset.hqVisitComplete));}
 
 // v4.9.33 — Field Recon request handoff, validated text-only uploads, and printable guide.
 function hqHighlightItems(p){const items=[];for(const c of masterSections.flatMap(sec=>sec.criteria))for(const [who,account] of [['Rich',richAccount()],['Tiffany',tiffanyAccount()]]){
