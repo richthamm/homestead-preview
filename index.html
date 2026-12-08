@@ -9476,6 +9476,7 @@ function hq600Apply(kind){
   const p=hq528Property(card.dataset.hq530Card);if(!p)continue;
   if(!card.querySelector('.hq600-facts')){const el=document.createElement('div');el.className='hq600-facts';el.innerHTML='<button type="button" class="hq600-address" data-hq600-open="'+esc(p.id)+'">'+esc(p.address)+'</button><strong class="hq600-price">'+esc(money(p.price))+'</strong><div class="hq600-city">'+esc(p.city||'')+', TX</div><div class="hq600-meta">'+esc(hq511Acreage(p.acres))+' ac · '+esc(fmt(p.beds))+' bd · '+esc(fmt(p.baths))+' ba · '+esc(fmt(p.sqft))+' sqft</div><div class="hq600-status">'+esc(p.listingStatus||'Unverified')+' · '+esc(hq600Text(hoaSummary(p)))+' · '+esc(hq600Text(restrictionsSummary(p)))+'</div>';card.append(el)}
   const art=card.querySelector(kind==='dream'?'.dream-photo':'.art');if(art&&!art.querySelector('.hq600-photo-open')){const b=document.createElement('button');b.type='button';b.className='hq600-photo-open';b.dataset.hq600Open=p.id;b.setAttribute('aria-label','Open '+p.address+' property carousel');art.append(b)}
+  let partner=card.querySelector('.hq600-partner-summary');if(!partner){partner=document.createElement('div');partner.className='hq600-partner-summary';card.append(partner)}const uid=me.uid===OWNER?partnerUid:OWNER;const partnerRank=kind==='dream'?dreamRank(p.id,uid):rankOf(other,p.id);partner.textContent=hqJointEditing()?'':(me.uid===OWNER?'Tiffany':'Rich')+' rank: '+(partnerRank?'#'+partnerRank:'—');partner.hidden=hqJointEditing();
   const match=card.querySelector('.matchwrap');
   if(match){match.querySelectorAll('.coveragewrap').forEach((w,i)=>{const label=w.querySelector('.matchlabel span');if(label&&!label.dataset.hq600Short){label.dataset.hq600Short=i===0?'Topics Covered':'Overall Match';}})}
  }
@@ -9507,7 +9508,7 @@ function hq600Extra(p,isDream){
 function hq600Actions(p,isDream){
  const actions=isDream?[['[data-dream-promote]','Research'],['[data-dream-history]','Price history'],['[data-dream-reject]','Reject']]:[['[data-research]','Research'],['[data-decision]','Decision'],['[data-open-compare]','Compare']];
  const card=hq530Find(isDream?'dream':'regular',p.id);
- return '<div class="hq551-actions">'+actions.map(([sel,label])=>{const b=card?.querySelector(sel);return b?'<button class="btn" type="button" data-q="browse-action" data-selector="'+esc(sel)+'" '+(b.disabled?'disabled':'')+'>'+esc(label)+'</button>':''}).join('')+'<button class="btn" data-q="details">Details</button><a class="btn" href="'+safeUrl(p.url||'')+'" target="_blank" rel="noopener">↗ Listing</a></div>';
+ return '<div class="hq551-actions">'+(!isDream&&card?.querySelector('input.compare')?'<label class="hq600-compare-select"><input type="checkbox" data-q="browse-select" '+(chosen.has(p.id)?'checked':'')+'> Select for compare</label>':'')+actions.map(([sel,label])=>{const b=card?.querySelector(sel);return b?'<button class="btn" type="button" data-q="browse-action" data-selector="'+esc(sel)+'" '+(b.disabled?'disabled':'')+'>'+esc(label)+'</button>':''}).join('')+'<button class="btn" data-q="details">Details</button><a class="btn" href="'+safeUrl(p.url||'')+'" target="_blank" rel="noopener">↗ Listing</a></div>';
 }
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-hq600-open]');if(!b)return;const root=b.closest('.hq600-compact');if(!root)return;e.preventDefault();e.stopImmediatePropagation();hq600Start(root.id==='dreamCards'?'dream':'regular',b.dataset.hq600Open)},true);
 
@@ -9556,6 +9557,7 @@ async function hq550Show(resume=null){
  if(choice){if(!activeRankingIds().includes(p.id))return alert('Property is no longer eligible for this decision. Refresh and retry.');if(personalClass(mine,p.id)!==choice)await setPersonalClassification(p.id,choice,own);if(personalClass(mine,p.id)!==choice)return;if(!hasReviewed(mine,p.id))setReviewed(p.id);hq550Advance('reviewed');return}
  if(a==='close'){if(session.browse)hq600Return(session);else hq550Close();return}if(a==='skip'){hq550Advance('skipped');return}
  if(session.browse&&a==='browse-neighbor'){const next=session.ids.indexOf(btn.dataset.pid);if(next>=0){session.index=next;hq550Show()}return}
+ if(session.browse&&a==='browse-select'){const el=hq530Find(session.source,p.id)?.querySelector('input.compare');if(el){el.checked=btn.checked;el.dispatchEvent(new Event('change',{bubbles:true}))}return}
  if(session.browse&&a==='browse-highlights'){hq495OpenCombinedHighlights(p.id,dialog);return}
  if(session.browse&&a==='browse-action'){const target=hq530Find(session.source,p.id)?.querySelector(btn.dataset.selector);if(target&&!target.disabled){const saved={session,id:p.id,photo:photos[i]?.url,infoScroll:dialog.querySelector('.hq550-review-info')?.scrollTop||0};hq550Close();target.click();if(!document.querySelector('.hq495-combined-overlay,.hq-grade-popover,#dreamResearchOverlay,.hq-modal-backdrop:not(.hidden),dialog[open]'))hq550Show(saved)}return}
  if(a==='prev'||a==='next'){if(photos.length){i=(i+photos.length+(a==='prev'?-1:1))%photos.length;paint()}return}
@@ -10155,7 +10157,7 @@ header #hqDisclaimer .hq-disclaimer-body{right:0!important;max-width:calc(100vw 
 </style>
 <style id="hq600-compact-style">
 .hq600-switch{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin:8px 0;color:#bcd0c1;font-size:12px}.hq600-switch[hidden]{display:none!important}
-.hq600-switch .btn{min-height:36px;padding:6px 14px}.hq600-facts,.hq600-photo-open{display:none!important}
+.hq600-switch .btn{min-height:36px;padding:6px 14px}.hq600-facts,.hq600-photo-open,.hq600-partner-summary{display:none!important}.hq600-compact .hq600-partner-summary:not([hidden]){display:block!important;order:4!important;font-size:11px;padding:2px 9px;color:#d6c3e7}.hq600-compare-select{font-size:11px;display:flex;align-items:center;gap:4px}
 #cards.hq600-compact,#dreamBigPreview #dreamCards.hq600-compact{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))!important;gap:12px!important;align-items:start!important}
 #cards.hq600-compact>.card,#dreamBigPreview #dreamCards.hq600-compact>.dream-card{display:flex!important;flex-direction:column!important;gap:0!important;padding:0!important;min-width:0!important;width:100%!important;max-width:none!important;overflow:hidden!important;height:auto!important;grid-template-columns:none!important;grid-template-rows:none!important}
 #cards.hq600-compact>.card>.hq-card-left{display:contents!important}
