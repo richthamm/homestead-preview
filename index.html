@@ -3521,7 +3521,7 @@ function hq524HasOwnerInput(account,id){
  if(Number.isFinite(rank)&&rank>0)return true;
  if(String(account.notes?.[id]||'').trim())return true;
  if(Object.prototype.hasOwnProperty.call(account.classifications||{},id))return true;
- const flameValues=Object.values(account.criterionFlames?.[id]||{});
+ const flameValues=Object.entries(account.criterionFlames?.[id]||{}).filter(([key])=>!key.startsWith('__hqPhoto__:')).map(([,value])=>value);
  if(flameValues.some(v=>Number(v?.level)>0||String(v?.note||'').trim()))return true;
  const ratings=account===mine?myRatings:account===other?partnerRatings:null;
  if(ratings&&Object.keys(ratings.ratings?.[id]||{}).length)return true;
@@ -9379,7 +9379,7 @@ window.hqPerformanceDiagnostics=()=>({...hq530Perf,renderedCards:document.queryS
 function hq550PhotoRows(p,url=null){
  const identity=url?hq54PhotoIdentity(url):null,out=[];
  for(const [person,account] of [['Rich',richAccount()],['Tiffany',tiffanyAccount()]]){
-  const rows={...(account?.photoHighlights?.[p.id]||{}),...hq551DecodePhotos(account,p.id)};
+  const rows={...hq551DecodePhotos(account,p.id)};for(const x of Object.values(account?.photoHighlights?.[p.id]||{})){if(x?.url){const key=encodeURIComponent(hq54PhotoIdentity(x.url));if(!rows[key])rows[key]=x}}
   for(const x of Object.values(rows)){if(!x||typeof x.text!=='string'||!x.text.trim()||typeof x.url!=='string'||!/^https:\/\//i.test(x.url))continue;if(identity&&hq54PhotoIdentity(x.url)!==identity)continue;out.push({...x,person})}
  }return out;
 }
@@ -9424,7 +9424,7 @@ async function hq550EditPhoto(p,url){
    if(!deleting&&!b.hasAttribute('data-psave'))return;
    if(deleting&&!confirmDelete){confirmDelete=true;msg.textContent='Click Delete again to remove your comment.';return}
    const value=deleting?'':field.value.trim();if(!deleting&&!value){msg.textContent='Enter a comment before saving.';return}
-   if(saveBusy||dirtyMine){msg.textContent='Other personal changes are saving. Click outside the comment box, then retry.';field.blur();return}
+   if(saveBusy||dirtyMine){msg.textContent='Other personal changes are saving. Retry in a moment.';field.blur();return}
    if(me?.uid!==uid||epoch!==hqStorageEpoch){finish(false);return}
    busy=true;dialog.querySelectorAll('button').forEach(x=>x.disabled=true);msg.textContent='Saving…';let saved;
    try{
