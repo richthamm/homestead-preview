@@ -8155,6 +8155,14 @@ function hq547TaskCatalog(config,comments){const tasks=config.sections.flatMap(s
  for(const [id,label] of [['listing','Listing identity, status and pricing'],['rentals','Rental history and viability'],['gallery','Listing photograph coverage'],['gis','GIS parcel match and boundaries'],['commutes','Required driving routes'],['conflicts','Material conflicts, hazards and unresolved concerns']])tasks.push({id:'domain:'+id,label});
  for(const c of comments)if(c.id&&c.text)tasks.push({id:'question:'+c.id,label:'Owner research comment: '+c.text});
  if(new Set(tasks.map(t=>t.id)).size!==tasks.length)throw Error('Duplicate research task IDs');return tasks}
+function hq547DRPlan(items,base){
+ const plan=planResearchImport(items,base);
+ for(const row of plan){const prior=base.find(p=>p.id===row.id);if(!prior)continue;
+  // DR evidence can document a sold listing, but must not silently remove an unfinished property from DR.
+  for(const key of ['decision','archiveInfo']){if(Object.hasOwn(prior,key))row.property[key]=structuredClone(prior[key]);else delete row.property[key]}
+  row.changes=row.changes.filter(x=>!x.startsWith('Archived:')&&!x.startsWith('Restored:'));row.type=row.changes.length?'update':'unchanged';
+ }return plan
+}
 function hq547ValidateReturn(payload,p){
  const cp=payload.drCheckpoint,req=p?.hqDRRequest;
  if(!cp||cp.format!=='hq-dr-checkpoint-v1'||!['partial','completed'].includes(cp.status)||cp.propertyId!==p?.id||!req||cp.assignmentId!==req.assignmentId||cp.baseRevision!==req.baseRevision||cp.revision!==req.baseRevision+1)throw Error('DR checkpoint missing, stale or mismatched. Generate the current individual assignment; Val must review its return.');
@@ -8263,7 +8271,7 @@ async function hqDRFileSelected(e){const __hq528Operation=hq528Begin("Brok resea
    if(merged.length>150)throw Error('Combined gallery exceeds 150 photos for '+incoming.address);
    galleryPlan.push({id:incoming.id,address:incoming.address,old,merged,added:merged.length-old.length});
   }
-  const preview=planResearchImport(items,shared);
+  const preview=hq547DRPlan(items,shared);
   if(preview.some(x=>x.type==='new'))throw Error('Deeper Research cannot create new properties.');
   dialog=document.createElement('dialog');
   dialog.style.cssText='width:min(760px,94vw);max-height:85vh;overflow:auto;background:#192720;color:#eef2eb;border:1px solid #829e89;border-radius:12px;padding:20px';
@@ -8282,7 +8290,7 @@ async function hqDRFileSelected(e){const __hq528Operation=hq528Begin("Brok resea
      const current=decodeSharedFromFirestore(snap.data().properties||[]);
      for(const incoming of items){const match=current.find(p=>p.id===incoming.id);if(!match||identityKey(match)!==identityKey(incoming))throw Error('Property ID/address changed in cloud: '+incoming.address)}
      const currentDR=current.find(p=>p.id===items[0].id);if(hqProgressStage(currentDR)!=='requested')throw Error('DR stage changed.');hq547ValidateReturn(payload,currentDR);
-     const plan=planResearchImport(items,current);
+     const plan=hq547DRPlan(items,current);
      if(plan.some(x=>x.type==='new'))throw Error('Deeper Research cannot create properties.');
      const byId=new Map(plan.map(x=>[x.id,x.property]));
      expected=plan.map(x=>({id:x.id,property:x.property,changes:x.changes}));
