@@ -3516,6 +3516,7 @@ const priority=p=>personalClass(richAccount(),p.id)==='Serious inquiry'?0:person
 // the owner makes another qualifying edit. No writes are performed just to read.
 function hq524HasOwnerInput(account,id){
  if(!account||!id)return false;
+ if(Object.values(account.photoHighlights?.[id]||{}).some(x=>String(x?.text||'').trim()))return true;
  const rank=Number(account.ranks?.[id]);
  if(Number.isFinite(rank)&&rank>0)return true;
  if(String(account.notes?.[id]||'').trim())return true;
@@ -3945,7 +3946,7 @@ function status(s,error=false){
 function gate(text,buttons=''){$('cloudgate').style.display='flex';$('gateMessage').textContent=text;$('gateActions').innerHTML=buttons}
 function open(){ $('cloudgate').style.display='none'; }
 function listen(ref,callback){unsubs.push(onSnapshot(ref,callback,e=>status('Sync error: '+e.message,true)))}
-function cleanup(){hq530ResetSession();hqStorageActive=false;hqStorageEpoch++;hqStorageCache.clear();hq530LastManifest.clear();hqStorageMainBaseline=null;if(typeof dreamUnsub!=='undefined'&&dreamUnsub){dreamUnsub();dreamUnsub=null;dreamLoaded=false;dreamCloudError=null;dreamCloudStartedAt=null;dreamState={properties:[],ranks:{}};}if(ratingsUnsub)ratingsUnsub();if(partnerRatingsUnsub)partnerRatingsUnsub();ratingsUnsub=null;partnerRatingsUnsub=null;clearTimeout(ratingsTimer);myRatings={ratings:{}};partnerRatings={ratings:{}};ratingsReady=false;ratingsDirty=false;ratingsBusy=false;legacyRatingsImported=false;unsubs.forEach(f=>f());unsubs=[];Object.values(researchCommentListeners).forEach(f=>f());researchCommentListeners={};researchComments={};ready=false;me=null;couchMode=false;couchTarget='rich';hqUpdateCouchUI();shared=[];mine={};other={};partnerUid=null;dirtyShared=false;dirtyMine=false;clearTimeout(saveTimer)}
+function cleanup(){hq550Close();hq550Session=null;hq530ResetSession();hqStorageActive=false;hqStorageEpoch++;hqStorageCache.clear();hq530LastManifest.clear();hqStorageMainBaseline=null;if(typeof dreamUnsub!=='undefined'&&dreamUnsub){dreamUnsub();dreamUnsub=null;dreamLoaded=false;dreamCloudError=null;dreamCloudStartedAt=null;dreamState={properties:[],ranks:{}};}if(ratingsUnsub)ratingsUnsub();if(partnerRatingsUnsub)partnerRatingsUnsub();ratingsUnsub=null;partnerRatingsUnsub=null;clearTimeout(ratingsTimer);myRatings={ratings:{}};partnerRatings={ratings:{}};ratingsReady=false;ratingsDirty=false;ratingsBusy=false;legacyRatingsImported=false;unsubs.forEach(f=>f());unsubs=[];Object.values(researchCommentListeners).forEach(f=>f());researchCommentListeners={};researchComments={};ready=false;me=null;couchMode=false;couchTarget='rich';hqUpdateCouchUI();shared=[];mine={};other={};partnerUid=null;dirtyShared=false;dirtyMine=false;clearTimeout(saveTimer)}
 // Firestore does not support arrays nested within arrays. GeoJSON parcel coordinates
 // are nested numeric arrays, so encode only that geometry field for cloud storage.
 // The running app, research imports, and backup exports continue using normal GeoJSON.
@@ -9388,34 +9389,34 @@ function hq550PhotoMarkup(p,who){
 }
 function hq550PhotoKey(url){return encodeURIComponent(hq54PhotoIdentity(url))}
 function hq550ChangePhoto(data,pid,url,comment,kind,at){
- const map={...(data.photoHighlights||{})},rows={...(map[pid]||{})},key=hq550PhotoKey(url);
+ const map={...(data.photoHighlights||{})},rows={...(map[pid]||{})},key=hq550PhotoKey(url);if(new TextEncoder().encode(key).length>1500)throw Error('Photo identity is too long to save safely.');
  if(comment)rows[key]={url,text:comment,kind,updatedAt:at};else delete rows[key];
  if(Object.keys(rows).length)map[pid]=rows;else delete map[pid];return map;
 }
 async function hq550EditPhoto(p,url){
- if(!ready||!me||!/^https:\/\//i.test(url))return false;
+ if(!ready||!me||!/^https:\/\//i.test(url)||hq550PhotoSaving)return false;
  const own=me.uid===OWNER?'Rich':'Tiffany',existing=hq550PhotoRows(p,url).find(x=>x.person===own);
  const comment=prompt(own+' — photo highlight (blank deletes your comment; Cancel keeps it)',existing?.text||'');
  if(comment===null)return false;const value=comment.trim();if(value.length>600){alert('Keep photo comments to 600 characters.');return false}
  let kind=existing?.kind||'Note';if(value){const answer=prompt('Highlight type: Positive, Concern, or Note',kind);if(answer===null)return false;kind=['Positive','Concern','Note'].find(x=>x.toLowerCase()===answer.trim().toLowerCase());if(!kind){alert('Choose Positive, Concern, or Note. Nothing saved.');return false}}
  if(!value&&!existing)return false;if(!value&&!confirm('Delete your comment on this photo?'))return false;
  if(saveBusy||dirtyMine){alert('Let your existing changes finish saving, then retry.');return false}
- const uid=me.uid,epoch=hqStorageEpoch,at=new Date().toISOString();let saved;
- try{await runTransaction(db,async tx=>{const ref=personalRef(uid),snap=await tx.get(ref),data=snap.exists()?snap.data():{};saved=hq550ChangePhoto(data,p.id,url,value,kind,at);tx.set(ref,{...data,photoHighlights:saved,updatedAt:at})});if(me?.uid!==uid||epoch!==hqStorageEpoch)return false;mine={...mine,photoHighlights:saved};hqPersonalSynced={...hqPersonalSynced,photoHighlights:structuredClone(saved)};status('✓ Photo highlight saved');return true}catch(e){alert('Photo highlight was not saved: '+e.message);return false}
+ const uid=me.uid,epoch=hqStorageEpoch,at=new Date().toISOString();let saved;hq550PhotoSaving=true;
+ try{await runTransaction(db,async tx=>{const ref=personalRef(uid),snap=await tx.get(ref),data=snap.exists()?snap.data():{};saved=hq550ChangePhoto(data,p.id,url,value,kind,at);tx.set(ref,{...data,photoHighlights:saved,updatedAt:at})});if(me?.uid!==uid||epoch!==hqStorageEpoch)return false;mine={...mine,photoHighlights:saved};hqPersonalSynced={...hqPersonalSynced,photoHighlights:structuredClone(saved)};status('✓ Photo highlight saved');return true}catch(e){alert('Photo highlight was not saved: '+e.message);return false}finally{hq550PhotoSaving=false}
 }
-let hq550Session=null,hq550Dialog=null,hq550Generation=0;
+let hq550PhotoSaving=false,hq550Session=null,hq550Dialog=null,hq550Generation=0;
 function hq550IsND(b){return b.closest('[data-collection-section]')?.dataset.collectionSection==='New discovery'||b.closest('#hqCollectionContents')?.dataset.collectionKey==='New discovery'}
 function hq550Pending(source='regular'){return [...shared,...(source==='dream'?dreamState.properties:[])].filter(p=>!hqIsArchived(p)&&(p.decision||'Active')==='Active'&&(source==='dream'?(p.dreamBigOrigin||dreamState.properties.some(x=>x.id===p.id)):!p.dreamBigOrigin)&&!hasReviewed(mine,p.id)).sort((a,b)=>hq523Compare(a,b,hq523ColumnSort[source]||'suggested'))}
 function hq550Start(pid=null,source='regular'){
  const p=pid?hq528Property(pid):null;if(p)source=p.dreamBigOrigin||dreamState.properties.some(x=>x.id===p.id)?'dream':'regular';
- const ids=hq550Pending(source).map(x=>x.id);if(pid&&!ids.includes(pid)&&p&&!hqIsArchived(p))ids.unshift(pid);
+ if(!pid&&hq550Session?.uid===me.uid&&hq550Session?.source===source&&hq550Session.index<hq550Session.ids.length&&confirm('Resume your current Quick Review session?')){hq550Show();return}const ids=hq550Pending(source).map(x=>x.id);if(pid&&!ids.includes(pid)&&p&&!hqIsArchived(p))ids.unshift(pid);
  if(!ids.length){alert('No properties awaiting your review.');return}
- hq550Session={ids,index:Math.max(0,ids.indexOf(pid)),source,reviewed:0,skipped:0};hq550Show();
+ hq550Session={ids,index:Math.max(0,ids.indexOf(pid)),source,reviewed:0,skipped:0,uid:me.uid};hq550Show();
 }
 function hq550Close(){hq550Generation++;if(hq550Dialog){hq550Dialog.close();hq550Dialog.remove();hq550Dialog=null}}
 function hq550Advance(action){if(!hq550Session)return;hq550Session[action]++;hq550Session.index++;hq550Show()}
 async function hq550Show(){
- const session=hq550Session;if(!session)return;hq550Close();const token=hq550Generation;
+ const session=hq550Session;if(!session||!ready||session.uid!==me?.uid){hq550Close();hq550Session=null;return}hq550Close();const token=hq550Generation;
  while(session.index<session.ids.length){const candidate=hq528Property(session.ids[session.index]);if(candidate&&!hqIsArchived(candidate)&&(candidate.decision||'Active')==='Active')break;session.index++}
  if(session.index>=session.ids.length){alert('Quick Review finished: '+session.reviewed+' decisions, '+session.skipped+' skipped. Skipped properties remain awaiting review.');hq550Session=null;return}
  const p=hq528Property(session.ids[session.index]);const isDream=dreamState.properties.some(x=>x.id===p.id),canRank=isDream||activeRankingIds().includes(p.id);const dialog=document.createElement('dialog');hq550Dialog=dialog;dialog.className='hq550-review';document.body.append(dialog);dialog.innerHTML='<p>Loading gallery…</p>';dialog.showModal();dialog.addEventListener('cancel',e=>{e.preventDefault();hq550Close()});
@@ -9428,8 +9429,8 @@ async function hq550Show(){
  photos.forEach((photo,j)=>{const b=document.createElement('button');b.type='button';b.title=hq550PhotoRows(p,photo.url).length?'Highlighted photo':'Photo '+(j+1);const t=document.createElement('img');t.src=photo.url;t.loading='lazy';t.alt='Photo '+(j+1);t.referrerPolicy='no-referrer';b.append(t);b.onclick=()=>{i=j;paint()};film.append(b)});paint();
  if(!canRank)dialog.querySelectorAll('[data-qrank],[data-qpartner],[data-q="rank"],[data-q="partnerrank"]').forEach(b=>b.disabled=true);const nextp=hq528Property(session.ids[session.index+1]);if(nextp?.photoUrl){const pre=new Image();pre.src=nextp.photoUrl}
  dialog.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();if(photos.length){i=(i+photos.length+(e.key==='ArrowLeft'?-1:1))%photos.length;paint()}}});
- dialog.onclick=async e=>{const btn=e.target.closest('[data-q],[data-qchoice]');if(!btn)return;const a=btn.dataset.q,choice=btn.dataset.qchoice;try{
- if(choice){if(personalClass(mine,p.id)!==choice)await setPersonalClassification(p.id,choice,own);if(!hasReviewed(mine,p.id))setReviewed(p.id);hq550Advance('reviewed');return}
+ dialog.onclick=async e=>{const btn=e.target.closest('[data-q],[data-qchoice]');if(!btn||btn.disabled||dialog!==hq550Dialog)return;const a=btn.dataset.q,choice=btn.dataset.qchoice;try{
+ if(choice){if(!activeRankingIds().includes(p.id))return alert('Property is no longer eligible for this decision. Refresh and retry.');if(personalClass(mine,p.id)!==choice)await setPersonalClassification(p.id,choice,own);if(personalClass(mine,p.id)!==choice)return;if(!hasReviewed(mine,p.id))setReviewed(p.id);hq550Advance('reviewed');return}
  if(a==='close'){hq550Close();return}if(a==='skip'){hq550Advance('skipped');return}
  if(a==='prev'||a==='next'){if(photos.length){i=(i+photos.length+(a==='prev'?-1:1))%photos.length;paint()}return}
  if(a==='comment'){if(photos[i]&&await hq550EditPhoto(p,photos[i].url)){paint();dialog.querySelector('[data-qnotes]').innerHTML=hq550PhotoMarkup(p);render()}return}
@@ -9441,7 +9442,7 @@ async function hq550Show(){
  }catch(err){alert('Review action failed: '+err.message)}};
 }
 document.addEventListener('click',e=>{
- const photo=e.target.closest?.('[data-hq550-photo-id]');if(photo){e.preventDefault();e.stopImmediatePropagation();const p=hq528Property(photo.dataset.hq550PhotoId);if(p){hq550Close();hqOpenGallery(p,photo.dataset.hq550PhotoUrl)}return}
+ const photo=e.target.closest?.('[data-hq550-photo-id]');if(photo){e.preventDefault();e.stopImmediatePropagation();const p=hq528Property(photo.dataset.hq550PhotoId);if(p){hq550Close();hqHideFlamePortal(true);hqOpenGallery(p,photo.dataset.hq550PhotoUrl)}return}
  const start=e.target.closest?.('[data-hq550-start]');if(start){e.preventDefault();e.stopImmediatePropagation();hq550Start(null,start.dataset.hq550Start);return}
  const b=e.target.closest?.('[data-collection-open],[data-open-details],[data-hq-source-dream-open]');if(!b)return;
  const section=b.closest('[data-collection-section]'),inModal=b.closest('#hqCollectionContents'),nd=section?.dataset.collectionSection==='New discovery'||(inModal&&inModal.dataset.collectionKey==='New discovery')||(b.hasAttribute('data-open-details')&&$('group')?.value==='New discovery'&&currentView==='properties');
