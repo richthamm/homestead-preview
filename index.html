@@ -9623,7 +9623,7 @@ function hq51IsVideo(url){return /\.(?:mp4|webm|mov|m4v)(?:[?#]|$)/i.test(String
 /* v6.0.28 Preview: session-only private photo comparison. No Firestore media writes. */
 const hq628SessionMedia=new Map();
 let hq628SessionOwner=auth.currentUser?.uid||null;
-onAuthStateChanged(auth,u=>{const uid=u?.uid||null;if(uid!==hq628SessionOwner){hq628SessionMedia.clear();hq633Pending.clear();hq633Status.clear();for(const el of document.querySelectorAll('.hq631-compare-dialog,.hq-f67-follow-overlay,.hq629-enlarge'))el.remove();hq628SessionOwner=uid}});
+onAuthStateChanged(auth,u=>{const uid=u?.uid||null;if(uid!==hq628SessionOwner){hq628SessionMedia.clear();hq633Pending.clear();for(const el of document.querySelectorAll('.hq631-compare-dialog,.hq-f67-follow-overlay,.hq629-enlarge,[data-hq629-compare]'))el.remove();for(const el of document.querySelectorAll('[data-hq629-list]'))el.replaceChildren();hq628SessionOwner=uid}});
 function hq628Target(p){return {propertyId:p.id,address:p.address,visitId:hq622VisitId(p),visitNumber:hq622VisitNumber(p)}}
 function hq628Match(p,t){return p&&p.id===t.propertyId&&String(p.address).trim().toLowerCase()===String(t.address).trim().toLowerCase()&&hq622VisitId(p)===t.visitId&&hq622VisitNumber(p)===t.visitNumber&&!hqIsArchived(p)&&['recon','recon-reported','finals'].includes(hqProgressStage(p))&&hq626ReachedPost(p)}
 function hq628Assert(ok,message){if(!ok)throw Error(message)}
@@ -9653,7 +9653,7 @@ async function hq628ValidateMedia(pack,target,urls){
 /* v6.0.29 stage 2 — one read-only evidence model, no duplicate stored photographs. */
 
 /* v6.0.33 — staged private six-photo persistence pilot; no media in property docs. */
-const hq633Pending=new Map(),hq633Status=new Map();
+const hq633Pending=new Map();
 function hq633Visit(p){return hq622Rows(p).find(v=>v.number===2&&hq629VisitQualification(v.recon)==='genuine-photo-calibration')}
 function hq633Ref(p,v){return doc(db,'hqReconMedia','regular','properties',p.id,'visits',v.id)}
 function hq633Child(ref,id){return doc(ref,'hqReconPhotoRecords',id)}
@@ -9666,14 +9666,14 @@ function hq633Image(b,w,h,hash){return {mime:'image/webp',base64:Bytes.fromUint8
 async function hq633Compress(x,maxBytes,maxEdge,minEdge){
  if(x.bytes<=maxBytes&&Math.max(x.width,x.height)<=maxEdge)return x;
  const bm=await createImageBitmap(new Blob([hq633Binary(x.base64)],{type:'image/webp'}));
- const canvas=document.createElement('canvas');let edge=Math.min(maxEdge,Math.max(bm.width,bm.height));
- try{while(edge>=Math.min(minEdge,Math.max(bm.width,bm.height))){
+ const canvas=document.createElement('canvas');let edge=Math.min(maxEdge,Math.max(bm.width,bm.height));const floor=Math.min(minEdge,edge);
+ try{while(edge>=floor){
   const scale=edge/Math.max(bm.width,bm.height);canvas.width=Math.max(1,Math.round(bm.width*scale));canvas.height=Math.max(1,Math.round(bm.height*scale));
   const ctx=canvas.getContext('2d',{alpha:false});ctx.drawImage(bm,0,0,canvas.width,canvas.height);
   for(const quality of [.86,.76,.66,.56,.46]){
    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));hq628Assert(blob?.type==='image/webp','WebP compression unavailable.');
    if(blob.size<=maxBytes){const b=new Uint8Array(await blob.arrayBuffer());return hq633Image(b,canvas.width,canvas.height,await hq633Hash(b))}
-  }edge=Math.floor(edge*.82);
+  }if(edge===floor)break;edge=Math.max(floor,Math.floor(edge*.82));
  }throw Error('Photo cannot meet size target without further resolution loss.');}finally{bm.close();canvas.width=canvas.height=1}
 }
 function hq633Target(p,v){return {propertyId:p.id,address:p.address,visitId:v.id,visitNumber:v.number}}
@@ -9686,7 +9686,7 @@ async function hq633Read(p,v,uid){
  const photos=snaps.map((s,i)=>{
   hq628Assert(s.exists(),'Saved photo missing; no partial gallery displayed.');const d=s.data(),id=m.photoIds[i];
   hq628Assert(hq633Identity(p,v,d)&&d.photoId===id&&d.mime==='image/webp'&&d.display instanceof Bytes&&d.thumbnail instanceof Bytes&&d.display.toUint8Array().length<=180000&&d.thumbnail.toUint8Array().length<=25000&&[d.width,d.height].every(n=>Number.isInteger(n)&&n>0&&n<=1600)&&[d.thumbWidth,d.thumbHeight].every(n=>Number.isInteger(n)&&n>0&&n<=384)&&typeof d.metadataJson==='string'&&new TextEncoder().encode(d.metadataJson).length<=60000,'Invalid stored photo record.');
-  const meta=JSON.parse(d.metadataJson);hq628Assert(meta.id===id&&/^[0-9a-f]{64}$/.test(meta.sourceSha256||''),'Invalid stored photo metadata.');
+  const meta=JSON.parse(d.metadataJson);hq628Assert(meta.id===id&&/^[0-9a-f]{64}$/.test(meta.sourceSha256||'')&&/^[0-9a-f]{64}$/.test(meta.sourceThumbSha256||''),'Invalid stored photo metadata.');
   return {...meta,display:hq633Image(d.display.toUint8Array(),d.width,d.height,d.displaySha256),thumbnail:hq633Image(d.thumbnail.toUint8Array(),d.thumbWidth,d.thumbHeight,d.thumbSha256)};
  });
  const pack={format:'hq-recon-private-media-preview-v1',version:1,testOnly:true,comparisonSchema:1,...hq633Target(p,v),photos};
@@ -9702,13 +9702,13 @@ async function hq633Ensure(p){
  const job=(async()=>{try{
   const pack=await hq633Read(p,v,uid);hq633Session(uid);
   if(pack)hq628SessionMedia.set(key,pack);
-  const result={state:pack?'saved':'empty',pack};hq633Status.set(key,result.state);return result;
- }catch(e){if(auth.currentUser?.uid===uid)hq633Status.set(key,'error');return {state:'error',error:e.message}}})();
+  return {state:pack?'saved':'empty',pack};
+ }catch(e){return {state:'error',error:e.message}}})();
  hq633Pending.set(key,job);try{return await job}finally{if(hq633Pending.get(key)===job)hq633Pending.delete(key)}
 }
 function hq633ResultText(result){return result.state==='saved'?'Six private photos saved in Firestore · available after refresh and on approved devices.':result.state==='empty'?'No persistent pilot photos saved yet.':result.state==='error'?'Private media unavailable: '+result.error:'Listing findings are preliminary visual research, not an inspection.'}
 function hq633Replay(saved,pack){
- return saved?.photos?.length===6&&pack.photos.length===6&&pack.photos.every(ph=>saved.photos.some(x=>x.id===ph.id&&(x.sourceSha256===ph.display.sha256||x.display.sha256===ph.display.sha256)&&x.label===ph.label&&sameResearchValue(x.comparisons,ph.comparisons)&&sameResearchValue(x.findings,ph.findings)));
+ return saved?.photos?.length===6&&pack.photos.length===6&&pack.photos.every(ph=>saved.photos.some(x=>x.id===ph.id&&(x.sourceSha256===ph.display.sha256||x.display.sha256===ph.display.sha256)&&(x.sourceThumbSha256===ph.thumbnail.sha256||x.thumbnail.sha256===ph.thumbnail.sha256)&&x.label===ph.label&&sameResearchValue(x.comparisons,ph.comparisons)&&sameResearchValue(x.findings,ph.findings)));
 }
 async function hq633Save(p,v,pack,uid,status){
  hq630Guard();hq628Assert(hqStorageActive&&pack.photos.length===6&&new Set(pack.photos.map(ph=>ph.display.sha256)).size===6,'Exactly six distinct pilot photos required.');
@@ -9718,7 +9718,7 @@ async function hq633Save(p,v,pack,uid,status){
  for(const ph of pack.photos){
   status.textContent='Compressing photo '+(records.length+1)+' of 6…';
   const display=await hq633Compress(ph.display,180000,1600,768),thumbnail=await hq633Compress(ph.thumbnail,25000,384,192);
-  const meta={id:ph.id,label:ph.label,comparisons:ph.comparisons,findings:ph.findings,sourceSha256:ph.display.sha256};
+  const meta={id:ph.id,label:ph.label,comparisons:ph.comparisons,findings:ph.findings,sourceSha256:ph.display.sha256,sourceThumbSha256:ph.thumbnail.sha256};
   const metadataJson=JSON.stringify(meta);hq628Assert(new TextEncoder().encode(metadataJson).length<=60000,'Photo metadata exceeds limit.');
   records.push({schemaVersion:1,propertyId:p.id,visitId:v.id,photoId:ph.id,mime:'image/webp',display:Bytes.fromUint8Array(hq633Binary(display.base64)),thumbnail:Bytes.fromUint8Array(hq633Binary(thumbnail.base64)),width:display.width,height:display.height,thumbWidth:thumbnail.width,thumbHeight:thumbnail.height,displaySha256:display.sha256,thumbSha256:thumbnail.sha256,metadataJson});
  }
@@ -9738,9 +9738,12 @@ async function hq633Save(p,v,pack,uid,status){
  return {pack:saved,total,replay:false};
 }
 function hq633Unassociated(model){
- const seen=new Set(),none=[],missing=[];
+ const distinct=new Map(),none=[],missing=[];
  for(const row of model.rows){
-  const key=JSON.stringify([row.visitId||'',row.classification,row.title,row.observation,row.concern,row.followUp]);if(seen.has(key))continue;seen.add(key);
+  const key=JSON.stringify([row.visitId||'',row.classification,row.title,row.observation,row.concern,row.followUp]);
+  const prior=distinct.get(key);if(prior)prior.keys=[...new Set([...prior.keys,...row.keys])];else distinct.set(key,{...row,keys:[...row.keys]});
+ }
+ for(const row of distinct.values()){
   if(!row.keys.length)none.push(row);
   else if(!row.keys.some(k=>model.all.get(k)?.thumb||model.all.get(k)?.src))missing.push(row);
  }return {none,missing};
