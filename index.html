@@ -9399,8 +9399,9 @@ function hq629PrintRecord(p){
  if(hero)out.push('<img class="hero" src="'+esc(hero)+'" alt="Selected property photograph" referrerpolicy="no-referrer" onerror="this.hidden=true">');
  const desc=[p.aboutProperty,p.about,p.description,p.details?.description,p.listingDescription].find(x=>typeof x==='string'&&x.trim());
  add('About the property',txt(desc)+hq630BrochureFields({features:p.features,hoa:p.hoaInfo,restrictions:p.restrictions}));
- const photos=model.gallery.filter(m=>hq629PrintSafeSrc(m.src));
- if(photos.length)add('Property gallery','<div class="brochure-thumbs">'+photos.map(m=>'<img src="'+esc(m.src)+'" alt="Listing photograph" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">').join('')+'</div>');
+ const thumbGrid=photos=>'<div class="brochure-thumbs">'+photos.map(m=>'<img src="'+esc(m.thumb||m.src)+'" alt="Property photograph" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">').join('')+'</div>';
+ const photos=model.gallery.filter(m=>hq629PrintSafeSrc(m.thumb||m.src));if(photos.length)add('Property gallery',thumbGrid(photos));
+ const reconPhotos=model.uploads.filter(m=>!m.video&&m.thumb&&hq629PrintSafeSrc(m.thumb));if(reconPhotos.length)add('Available Field Recon photographs',thumbGrid(reconPhotos));
  add('Home, land and improvements',hq630BrochureFields(Object.fromEntries(Object.entries(p.details||{}).filter(([k])=>!['financial','income','photos'].includes(k)))));
  add('Financial and rental considerations',hq630BrochureFields({financialInputs:p.hq527Financial,rental:p.rental,income:p.income,financialDetails:p.details?.financial,incomeDetails:p.details?.income}));
  const commutes=ROUTE_DESTINATIONS.map(([key,label])=>{const t=commuteRecord(p.travelTimes||{},key);return '<tr><td>'+esc(label)+'</td><td>'+esc(t.miles==null?'Not recorded':String(t.miles)+' mi')+'</td><td>'+esc(t.minutes==null?'Not recorded':String(t.minutes)+' min')+'</td></tr>'}).join('');
@@ -9419,6 +9420,8 @@ function hq629PrintRecord(p){
   if(prep||report||findings)add('Field Recon · Visit '+v.number+(v.cancelled?' · Cancelled':''),(qualification==='simulated'?'<p class="muted">Simulated historical record — not actual inspection evidence.</p>':qualification==='genuine-photo-calibration'?'<p class="muted">Genuine-photo calibration visit.</p>':'')+prep+report+findings);
  }
  add('Notes and highlights',hq630BrochureFields({Rich:notesOf(richAccount(),p.id),Tiffany:notesOf(tiffanyAccount(),p.id),highlights:hqHighlightItems(p).map(x=>({criterion:x.criterion,person:x.person,comment:x.comment,grade:x.grade})),researchDiscussion:(Array.isArray(researchComments[p.id])?researchComments[p.id]:[]).map(x=>x.text||x.comment||''),propertyNotes:p.notes}));
+ const visualGradeHistory=hq630Reports(p).flatMap(r=>(r.gradeChanges||[]).map(g=>({date:r.checkedAt.slice(0,10),criterion:criterionByKey[g.key]?.label||g.key,previous:g.before?.value??'Not assessed',revised:g.after?.value??'Not assessed',reason:g.after?.reason})));
+ if(visualGradeHistory.length)add('Visual research grade progression',hq630BrochureFields(visualGradeHistory));
  add('Progression and decisions',hq630BrochureFields({decision:p.decision,decisionReason:p.decisionReason,decisionDate:p.decisionDate,progression:(p.hqJourney?.history||[]).map(x=>({stage:HQ_STAGE_LABELS[x.stage]||x.stage,date:x.at?.slice(0,10)||'',note:x.note})),listingHistory:p.listingHistory}));
  return hq629PrintOpen(p,'Comprehensive Property Record',out.join(''));
 }
@@ -9545,7 +9548,7 @@ function hq630Text(value,max,required=false){if(typeof value!=='string'||value.l
 
 function hq630NormalizeReport(row){
  if(!row||typeof row!=='object'||!['regular','dream'].includes(row.store)||!hqStorageId(row.id)||!row.address||typeof row.address!=='string'||typeof row.city!=='string'||!Number.isInteger(row.baseRevision)||row.baseRevision<0||!/^[0-9a-f]{64}$/.test(row.expectedEvidenceHash||'')||!row.expectedAutoGrades||typeof row.expectedAutoGrades!=='object'||Array.isArray(row.expectedAutoGrades))throw Error('Invalid property identity or export guard.');
- const id=hq630Text(row.reportId,180,true);if(!/^[A-Za-z0-9_-]+$/.test(id)||!Number.isFinite(Date.parse(row.checkedAt)))throw Error('Invalid report ID or observation date.');
+ const id=hq630Text(row.reportId,180,true);if(!/^[A-Za-z0-9_-]+$/.test(id)||typeof row.checkedAt!=='string'||!Number.isFinite(Date.parse(row.checkedAt)))throw Error('Invalid report ID or observation date.');
  if(!Array.isArray(row.photos)||!row.photos.length||row.photos.length>1000||!Array.isArray(row.findings)||row.findings.length>1000)throw Error('Invalid photo review or findings array.');
  const urls=new Set(),assessed=new Set();
  const photos=row.photos.map(x=>{if(typeof x?.url!=='string'||!/^https:\/\//i.test(x.url)||x.url.length>2048||urls.has(x.url)||!['reviewed','unavailable'].includes(x.status))throw Error('Invalid or duplicate photo review.');urls.add(x.url);if(x.status==='reviewed')assessed.add(x.url);return {url:x.url,status:x.status,note:hq630Text(x.note,2000,true)}});
@@ -9585,7 +9588,7 @@ function hq630DownloadZip(entries,manifest,batch){
  const blob=hq51ZIP(list),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='HQ_Gallery_Visual_Research_'+manifest.exportedAt.slice(0,10)+'_part_'+String(batch).padStart(2,'0')+'.zip';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 
-async function hq630Export(selected,all,notice){
+async function hq630Export(selected,all,notice,stop=()=>false){
  if(hq542Busy())return;const op=hq528Begin('Gallery visual research export','Reading current galleries');
  try{
   hq630Guard();const inventory=await hq541ReadInventory(),catalog=structuredClone(hq630Catalog()),catalogHash=await hq527Hash(catalog),exportedAt=new Date().toISOString(),uid=me.uid;
@@ -9595,6 +9598,7 @@ async function hq630Export(selected,all,notice){
   let entries=[],properties=[],bytes=0,part=1,done=0,downloaded=0;
   const flush=()=>{if(!properties.length)return;const manifest={format:'homestead-hq-gallery-visual-research-request-v1',version:1,exportedAt,part,catalogHash,assessmentConfiguration:catalog,instructions:['Review actual image pixels; unavailable photos stay pending. Use only these property IDs and exact URLs; do not repeat previously reviewed images unless selected for reassessment. Use all accumulated research and active rubrics; grade only independent AutoGrades with defensible evidence. No manual grades, decisions, or stage changes. No inspection claims from listing images.','Return one consolidated JSON across ZIP parts using the returnContract. Copy per-property identity, reportId, baseRevision, expectedEvidenceHash and expectedAutoGrades unchanged. Record every reviewed/unavailable photo with a concise observation or actual access attempt. Findings may link multiple reviewed URLs. Only reviewed photos count as completed. Report summary, concerns and follow-ups should remain visible through Recon. Review every scored criterion; only include defensible independent grade changes, including justified null.'],returnContract:{format:'homestead-hq-gallery-visual-research-return-v1',version:1,catalogHash,properties:[{id:'COPY',address:'COPY',city:'COPY',store:'COPY',reportId:'COPY',baseRevision:'COPY',expectedEvidenceHash:'COPY',expectedAutoGrades:'COPY',checkedAt:'ISO date',summary:'Useful overall observations',photos:[{url:'EXACT SAVED URL',status:'reviewed or unavailable',note:'Actual visual observation or failed access attempt'}],findings:[{id:'unique-id',title:'Subject',classification:'Observation or Potential concern',observation:'Description',concern:'Optional concern',followUp:'Optional verification question',photoUrls:['EXACT REVIEWED URL']}],reviewedCriterionKeys:['all active scored keys if actual photos reviewed; otherwise empty'],autoGrades:{},gradePhotoUrls:{}}]},properties};hq630DownloadZip(entries,manifest,part++);entries=[];properties=[];bytes=0};
   for(const x of rows){
+   if(stop())break;
    if(auth.currentUser?.uid!==uid)throw Error('Account changed; remaining export stopped.');
    const p=x.p,folder=String(rows.indexOf(x)+1).padStart(3,'0')+'_'+p.id.replace(/[^A-Za-z0-9_-]/g,'_'),photoRows=new Array(x.photos.length),files=new Array(x.photos.length);let propertyBytes=0,cursor=0;
    const worker=async()=>{while(cursor<x.photos.length){
@@ -9617,7 +9621,7 @@ async function hq630Export(selected,all,notice){
    const manifestRow={id:p.id,address:p.address,city:String(p.city||''),store:x.kind==='Regular HQ'?'regular':'dream',reportId:crypto.randomUUID(),baseRevision:p.hqGalleryVisualResearch?.revision||0,expectedEvidenceHash:await hq527Hash(hq630EvidenceSnapshot(p)),expectedAutoGrades:p.autoGrades||{},property:p,photos:photoRows};
    properties.push(manifestRow);entries.push(...files.filter(Boolean));bytes+=propertyBytes;
   }
-  flush();notice.textContent='Export handed to browser: '+(part-1)+' ZIP part(s), '+downloaded+'/'+count+' image files. Keep all parts; blocked URLs are in manifests. No completion status changed.';hq528Stage(op,notice.textContent,done,count);
+  flush();notice.textContent=(stop()?'Export stopped after current property. ':'Export handed to browser: ')+(part-1)+' ZIP part(s), '+downloaded+'/'+count+' image files. Keep all parts; blocked URLs are in manifests. No completion status changed.';hq528Stage(op,notice.textContent,done,count);
  }catch(e){hq528Error(op,e);notice.textContent='Export stopped: '+e.message+'. Previously downloaded parts remain usable.'}finally{hq528End(op)}
 }
 
@@ -9634,8 +9638,8 @@ async function hq630OpenExport(){
   all.onchange=paint;paint();const buttons=hq629Node('div');buttons.className='actionline';d.append(buttons);
   hq629Button(buttons,'Select all eligible',()=>{for(const {input} of controls.values())input.checked=!input.disabled});
   hq629Button(buttons,'Clear',()=>{for(const {input} of controls.values())input.checked=false});
-  let running=false;const close=hq629Button(buttons,'Close',()=>{if(!running)d.close()});
-  const go=hq629Button(buttons,'Export selected galleries',async()=>{if(running)return;const selected=new Set([...controls].filter(([,v])=>v.input.checked&&!v.input.disabled).map(([id])=>id));if(!selected.size){status.textContent='Select at least one property.';return}running=true;go.disabled=close.disabled=true;try{await hq630Export(selected,all.checked,status)}finally{running=false;go.disabled=close.disabled=false}});go.classList.add('primary');
+  let running=false,stopRequested=false;const close=hq629Button(buttons,'Close',()=>{if(!running)d.close()});const stopBtn=hq629Button(buttons,'Stop after current property',()=>{stopRequested=true;stopBtn.disabled=true;status.textContent='Stop requested; finishing current property and ZIP.'});stopBtn.disabled=true;
+  const go=hq629Button(buttons,'Export selected galleries',async()=>{if(running)return;const selected=new Set([...controls].filter(([,v])=>v.input.checked&&!v.input.disabled).map(([id])=>id));if(!selected.size){status.textContent='Select at least one property.';return}running=true;stopRequested=false;stopBtn.disabled=false;go.disabled=close.disabled=true;try{await hq630Export(selected,all.checked,status,()=>stopRequested)}finally{running=false;stopBtn.disabled=true;go.disabled=close.disabled=false}});go.classList.add('primary');
   d.oncancel=e=>{if(running)e.preventDefault()};d.onclose=()=>d.remove();document.body.append(d);d.showModal();hq528Stage(op,'Inventory complete');
  }catch(e){d?.remove();hq528Error(op,e);alert('Gallery research export stopped: '+e.message)}finally{hq528End(op)}
 }
@@ -9647,21 +9651,27 @@ async function hq630Commit(rows,catalogHash,status){
   // Bounded internal transaction batches; one consolidated file, no duplicate report writes.
   for(let i=0;i<rows.length;i+=4){
    hq630Guard();const batch=rows.slice(i,i+4);
-   await runTransaction(db,async tx=>{
+   const applied=await runTransaction(db,async tx=>{
     const [a,b,...g]=await Promise.all([tx.get(sharedRef),tx.get(dreamRef),...batch.map(row=>tx.get(hqGalleryRef(row.id)))]);
     if(!a.exists()||!b.exists()||await hq527Hash(hq630Catalog())!==catalogHash)throw Error('Property stores or assessment configuration changed.');
-    const stores={regular:a.data().properties.slice(),dream:b.data().properties.slice()},changed=new Set();
+    const stores={regular:a.data().properties.slice(),dream:b.data().properties.slice()},changed=new Set(),updatedIds=[];
     for(let j=0;j<batch.length;j++){
      const row=batch[j],hits=[];for(const store of ['regular','dream'])stores[store].forEach((p,k)=>{if(p.id===row.id)hits.push({store,k,p})});
      if(hits.length!==1)throw Error('Missing or duplicate property ID: '+row.address);
      const hit=hits[0],p=hit.store==='regular'?decodeSharedFromFirestore([structuredClone(hit.p)])[0]:hit.p;
      const result=await hq630PlanOne(row,p,hit.store,g[j].exists()?g[j].data().photos||[]:[]);
-     if(result.changed){stores[hit.store][hit.k]=hit.store==='regular'?encodeSharedForFirestore([result.next])[0]:result.next;changed.add(hit.store)}
+     if(result.changed){stores[hit.store][hit.k]=hit.store==='regular'?encodeSharedForFirestore([result.next])[0]:result.next;changed.add(hit.store);updatedIds.push(row.id)}
     }
-    if(changed.has('regular'))tx.update(sharedRef,{properties:stores.regular});if(changed.has('dream'))tx.update(dreamRef,{properties:stores.dream});
+    if(changed.has('regular'))tx.update(sharedRef,{properties:stores.regular});if(changed.has('dream'))tx.update(dreamRef,{properties:stores.dream});return updatedIds;
    });
    const [a,b]=await hq5261ReadSweepStores();
-   for(const row of batch){const p=(row.store==='regular'?a:b).properties.find(x=>x.id===row.id),report=hq630Reports(p||{}).find(x=>x.reportId===row.core.reportId);if(!report)throw Error('Write acknowledged but report readback missing: '+row.address);const {gradeChanges,...core}=report;if(!sameResearchValue(core,row.core))throw Error('Report readback differs: '+row.address);verified++;hq629MediaChanged(row.id)}
+   for(const row of batch){
+    const p=(row.store==='regular'?a:b).properties.find(x=>x.id===row.id),report=hq630Reports(p||{}).find(x=>x.reportId===row.core.reportId);
+    if(!report)throw Error('Write acknowledged but report readback missing: '+row.address);const {gradeChanges,...core}=report;
+    if(!sameResearchValue(core,row.core))throw Error('Report readback differs: '+row.address);
+    if(applied.includes(row.id)&&Object.entries(row.core.autoGrades).some(([key,g])=>!sameResearchValue(p.autoGrades?.[key],g)))throw Error('Independent grade readback differs: '+row.address+'. Refresh and reconcile; do not overwrite newer grades.');
+    verified++;hq629MediaChanged(row.id);
+   }
    status.textContent=verified+'/'+rows.length+' reports saved and verified';hq528Stage(op,status.textContent,verified,rows.length);
   }
   status.textContent='✓ '+verified+' property reports verified. Existing gallery URLs, primary photos, personal grades and progression preserved. Only successfully reviewed photographs are excluded from pending exports.';hq528Stage(op,status.textContent,verified,rows.length);
@@ -9696,9 +9706,9 @@ function hq630AppendModel(p,rows,addGallery){
   rows.push({key:prefix+'-summary',title:'Gallery visual research summary',classification:'Gallery Visual Research · '+report.checkedAt.slice(0,10),observation:report.summary,concern:'',followUp:'',keys:[],simulated:false});
   for(const f of report.findings||[]){
    for(const url of f.photoUrls||[])addGallery({url,caption:'Historical listing evidence'});
-   rows.push({key:prefix+'-'+f.id,title:f.title,classification:'Gallery Visual Research · '+f.classification,observation:f.observation,concern:f.concern,followUp:f.followUp,keys:(f.photoUrls||[]).map(url=>'L:'+url),simulated:false});
+   rows.push({key:prefix+'-'+f.id,title:f.title,classification:'Gallery Visual Research · '+report.checkedAt.slice(0,10)+' · '+f.classification,observation:f.observation,concern:f.concern,followUp:f.followUp,keys:(f.photoUrls||[]).map(url=>'L:'+url),simulated:false});
   }
-  for(const x of report.photos||[])if(x.status==='reviewed'){addGallery({url:x.url,caption:'Historical listing evidence'});if(!(report.findings||[]).some(f=>f.photoUrls?.includes(x.url)&&[f.observation,f.concern,f.followUp].includes(x.note)))rows.push({key:prefix+'-photo-'+hq629Hash(x.url),title:'Photo assessment',classification:'Gallery Visual Research · historical listing',observation:x.note,concern:'',followUp:'',keys:['L:'+x.url],simulated:false})}
+  for(const x of report.photos||[])if(x.status==='reviewed'){addGallery({url:x.url,caption:'Historical listing evidence'});if(!(report.findings||[]).some(f=>f.photoUrls?.includes(x.url)&&[f.observation,f.concern,f.followUp].includes(x.note)))rows.push({key:prefix+'-photo-'+hq629Hash(x.url),title:'Photo assessment',classification:'Gallery Visual Research · '+report.checkedAt.slice(0,10)+' · historical listing',observation:x.note,concern:'',followUp:'',keys:['L:'+x.url],simulated:false})}
  }
 }
 
