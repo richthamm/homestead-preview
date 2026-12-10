@@ -8052,7 +8052,7 @@ function hq622DecorateVisits(root,p){
  const title=document.createElement('summary');title.textContent='Visit '+hq622VisitNumber(p)+' · Current workspace';
  const content=document.createElement('div');content.className='details-body';while(body.firstChild)content.append(body.firstChild);
  active.append(title,content);body.append(active);
- if(key==='post-visit')hq628Mount(content,p);
+ if(key==='post-visit'&&hqProgressStage(p)!=='finals')hq628Mount(content,p);
  if(key==='pre-visit'&&me?.uid===OWNER&&!hqIsArchived(p)){const b=document.createElement('button');b.type='button';b.className='btn primary';b.textContent='Start New Pre-Visit';b.onclick=()=>hq622StartVisit(p.id,'pre-visit');const direct=document.createElement('button');direct.type='button';direct.className='btn';direct.textContent='Start New Post-Visit';direct.onclick=()=>hq622StartVisit(p.id,'post-visit');content.prepend(b,direct)}
  if(key==='post-visit'&&me?.uid===OWNER&&!hqIsArchived(p)&&['recon','recon-reported','finals'].includes(hqProgressStage(p))){const direct=document.createElement('button');direct.type='button';direct.className='btn primary';direct.textContent='Start New Post-Visit';direct.onclick=()=>hq622StartVisit(p.id,'post-visit');content.prepend(direct);if(p.hqRecon?.postVisitReady||hqProgressLevel(p)>=5){const b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Export Post-Visit Request for Val';b.onclick=()=>hq622ExportPost(p.id);direct.after(b)}else if(hqProgressStage(p)==='recon'){const b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Continue Current Visit at Post-Visit';b.onclick=async()=>{if(!hqStageOwnerCheck()||!confirm('Open Post-Visit for the current visit without requiring Pre-Visit analysis?'))return;const live=shared.find(x=>x.id===p.id);if(!live||hq622VisitId(live)!==hq622VisitId(p)||hqProgressStage(live)!=='recon')return alert('Visit changed; refresh first.');live.hqRecon??={};live.hqRecon.postVisitReady=true;queue('shared');renderPropertyDetails();hqNavTo($('propertyDetails'),'post-visit')};direct.after(b)}}
  if(historical)body.insertAdjacentHTML('beforeend',historical);
@@ -9257,7 +9257,7 @@ function hq4966DossierMarkup(p){p=hq622Cumulative(p);
  ${hq51MediaPairMarkup(p,'finals')}
  ${hq511HighlightsMarkup(p)}
  <div class="hq511-reviews">
- ${hq511Accordion('⚑ Recorded Concerns',`${hq511Accordion('⚠ Concerns',hqF67TextList(d.concerns,'No recorded concerns are available. This does not establish that none exist.'),'hq511-concern')}${hq511Accordion('📌 Outstanding Follow-Ups',hqF67TextList(d.follow,'No outstanding follow-ups recorded.'),'hq511-outstanding')}${hq511Accordion('📝 Follow Up Notes',`<p>${esc(p.hqFinalFollowUp?.comments||'No additional Finals follow-up comments yet.')}</p>`,'hq511-followup')}`,'hq511-concerns-main')}
+ ${hq511Accordion('⚑ Recorded Concerns',`${hq511Accordion('⚠ Concerns','<div data-hq629-list="concern"></div>','hq511-concern')}${hq511Accordion('📌 Outstanding Follow-Ups','<div data-hq629-list="follow"></div>','hq511-outstanding')}${hq511Accordion('📝 Follow Up Notes',`<p>${esc(p.hqFinalFollowUp?.comments||'No additional Finals follow-up comments yet.')}</p>`,'hq511-followup')}`,'hq511-concerns-main')}
  ${hq511Accordion('🔎 Post-Visit Report',`<p>Report uploaded ${esc(p.hqRecon?.postReportUploadedAt?.slice(0,10)||'date unknown')} · ${(p.hqRecon?.postFindings||[]).length} structured findings. Original report text retained.</p>${hqF67FindingMarkup(p)}`,'hq511-post-main')}
  ${hq511Accordion('🧭 Property Journey',`<div class="hq-f68-reference-group" id="hqF68Journey"><h3>Property Journey &amp; Investigations</h3></div>`,'hq511-journey-main')}
  ${hq511Accordion('📚 Property Reference Info',`<div class="hq-f68-reference-group" id="hqF68Research"><h3>Property Reference Information</h3></div>`,'hq511-reference-main')}
@@ -9360,48 +9360,110 @@ async function hq628ValidateMedia(pack,target,urls){
  }
  return pack;
 }
-function hq628Mount(host,p){
- const original=shared.find(x=>x.id===p.id);
- if(!original||hqIsArchived(original)||hqProgressLevel(original)<4||me?.uid!==OWNER||auth.currentUser?.uid!==OWNER||host.querySelector('[data-hq628-media]'))return;
- const target=hq628Target(original),visits=hq622Rows(original),key=vid=>target.propertyId+'/'+vid,el=(tag,label)=>{const x=document.createElement(tag);if(label!==undefined)x.textContent=label;return x};
- const panel=el('section');panel.dataset.hq628Media='1';panel.style.cssText='margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px;min-width:0';
- panel.append(el('h3','Field Recon · matched photo comparison (Preview)'));
- panel.append(el('p','Six-photo test. Private images remain in this browser session only; refreshing or closing the page clears them. Existing listing URLs are reused. Cloud media storage is disabled pending security-rule review.'));
- const toolbar=el('div');toolbar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center';panel.append(toolbar);
- const select=el('select');select.setAttribute('aria-label','Recon visit');for(const v of visits){const o=el('option','Visit '+v.number);o.value=v.id;select.append(o)}select.value=target.visitId;toolbar.append(select);
- const status=el('p');status.setAttribute('role','status');panel.append(status);
- const file=el('input');file.type='file';file.accept='.json,application/json';file.hidden=true;panel.append(file);
- const button=(parent,label,fn)=>{const b=el('button',label);b.type='button';b.className='btn';b.onclick=fn;parent.append(b);return b};
- const grid=el('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px';panel.append(grid);
- function pane(title){const box=el('div');box.style.cssText='min-width:0;border:1px solid var(--line);padding:8px;border-radius:8px';const h=el('h4',title),img=el('img'),caption=el('p'),nav=el('div');img.style.cssText='display:block;width:100%;height:clamp(180px,34vw,440px);object-fit:contain;background:#101716;cursor:zoom-in';img.alt=title;img.referrerPolicy='no-referrer';img.onclick=()=>{if(!img.getAttribute('src'))return;const d=el('dialog');d.style.cssText='max-width:96vw;max-height:96vh;background:#18211d;color:#eef2eb;padding:10px';const full=el('img');full.src=img.src;full.referrerPolicy='no-referrer';full.style.cssText='max-width:92vw;max-height:84vh;object-fit:contain;display:block';button(d,'Close',()=>d.close());d.append(full);document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal()};box.append(h,img,caption,nav);grid.append(box);return {img,caption,nav,box}}
- const left=pane('Historical listing'),right=pane('Selected Recon visit'),strip=el('div');strip.style.cssText='display:flex;gap:5px;overflow:auto';right.box.append(strip);
- const notes=el('div');panel.append(notes);const match=el('select');match.setAttribute('aria-label','Matched historical comparison');toolbar.append(match);
- let ri=0,li=0,pack=null,all=hqGalleryPhotos(original),pairs=[],current=null,busy=false;
- function urlRows(){const seen=new Set(),rows=[];for(const x of all){if(x&&typeof x.url==='string'&&!seen.has(x.url)){seen.add(x.url);rows.push(x)}}return rows}
- function imgSrc(img,src){img.removeAttribute('src');if(src)img.src=src}
- function showLeft(){const row=pairs[li];imgSrc(left.img,row?.url);left.caption.textContent=row?(li+1)+' / '+pairs.length+' · '+(row.label||row.caption||'Listing photo')+' · historical capture date unverified':'No matching listing photo';left.img.onerror=()=>{left.img.removeAttribute('src');left.caption.textContent='Historical image URL unavailable; recorded comparison evidence retained.'}}
- function choosePair(){const v=match.value;const c=current?.comparisons?.find(x=>x.id===v);pairs=c?c.listing:urlRows();li=0;showLeft();notes.replaceChildren();if(!current)return;
-  notes.append(el('h4',c?'Matched comparison — '+c.title:'Independent observations'));
-  if(c){notes.append(el('strong',c.classification),el('p',c.observation),el('p','Follow-up: '+c.followUp),el('p','Assessment keys: '+c.criterionKeys.join(', ')));}else for(const f of current.findings){notes.append(el('strong',f.title+' · '+f.classification),el('p',f.observation),el('p','Follow-up: '+f.followUp))}
-  notes.append(el('p','Photos may depict different dates/angles. A visual observation is not an inspection or proof of an operational defect.'));
+
+/* v6.0.29 stage 2 — one read-only evidence model, no duplicate stored photographs. */
+function hq629Text(x){return typeof x==='string'?x.trim():''}
+function hq629Hash(s){let a=2166136261,b=5381;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c}return (a>>>0).toString(36)+'-'+(b>>>0).toString(36)}
+function hq629Node(tag,t){const n=document.createElement(tag);if(t!==undefined)n.textContent=t;return n}
+function hq629Button(host,label,fn){const b=hq629Node('button',label);b.type='button';b.className='btn';b.onclick=fn;host.append(b);return b}
+function hq629Concern(f){return /^(?:potential\s+(?:safety\s+)?concern|concern|defect|risk|issue|discrepancy|professional)/i.test(hq629Text(f.classification))||!!hq629Text(f.concern)||!!hq629Text(f.concerns)}
+function hq629PhotoId(e){return hq629Text(e.id||e.mediaId)||hq629Text(e.label).match(/(?:^|\b)(V\d+-P\d+)(?=\s|\b|$)/i)?.[1]||''}
+function hq629Model(input){
+ const p=shared.find(x=>x.id===input.id)||input,visits=hq622Rows(p),gallery=[],uploads=[],rows=[],references=new Map(),all=new Map(),matches=new Map();
+ const galleryUrls=new Set();
+ function addGallery(x){const url=hq629Text(x?.url);if(!/^https:\/\//i.test(url)||galleryUrls.has(url))return;galleryUrls.add(url);const m={key:'L:'+url,url,src:url,thumb:url,label:hq629Text(x.label||x.caption)||'Historical listing photo',kind:'listing'};gallery.push(m);all.set(m.key,m)}
+ // Keep the saved gallery intact, including URLs that currently fail to display.
+ for(const x of [...(hqGalleryCache.get(p.id)||[]),...hqGalleryPhotos(p)])addGallery(x);
+ function uploadKey(v,id){return 'R:'+v.id+':'+id}
+ for(const v of visits){
+  const pack=auth.currentUser?.uid===OWNER?hq628SessionMedia.get(p.id+'/'+v.id):null;
+  for(const ph of pack?.photos||[]){const key=uploadKey(v,ph.id);const m={key,id:ph.id,kind:'recon',visit:v.number,visitId:v.id,label:ph.label,src:'data:image/webp;base64,'+ph.display.base64,thumb:'data:image/webp;base64,'+ph.thumbnail.base64};uploads.push(m);all.set(key,m);
+   for(const c of ph.comparisons||[])for(const l of c.listing||[]){addGallery(l);const lk='L:'+l.url;if(!matches.has(lk))matches.set(lk,new Set());matches.get(lk).add(key);if(!matches.has(key))matches.set(key,new Set());matches.get(key).add(lk)}
+  }
+  const recon=v.recon||{},simulated=/FABRICATED|SIMULATED TEST REPORT|SIMULATED WORKFLOW/i.test(hq629Text(recon.postReport));
+  const fs=Array.isArray(recon.postFindings)?recon.postFindings:[],used=new Map();
+  const evidence=e=>{
+   const url=hq629Text(e?.url),id=hq629PhotoId(e||{}),label=hq629Text(e?.label)||id||'Evidence reference';
+   if(/^https:\/\//i.test(url)&& (galleryUrls.has(url)||/^L\d+\b/.test(label)||/listing/i.test(hq629Text(e?.source)))){addGallery({url,label});const m=all.get('L:'+url);if(/^L\d+\b/.test(label))m.label=label;return m.key}
+   if(id){const key=uploadKey(v,id);if(!all.has(key)){const m={key,id,kind:'missing',visit:v.number,label,src:'',thumb:''};references.set(key,m);all.set(key,m)}return key}
+   if(/^https:\/\//i.test(url)&&(hq51IsImage(url)||hq51IsVideo(url))){const key=uploadKey(v,url);if(!all.has(key)){const m={key,kind:'recon',visit:v.number,label,src:url,thumb:hq51IsImage(url)?url:'',video:hq51IsVideo(url)};uploads.push(m);all.set(key,m)}return key}
+   if(label!=='Evidence reference'){const key='U:'+v.id+':'+hq629Hash(label+'|'+url);if(!all.has(key)){const m={key,kind:'missing',visit:v.number,label,src:'',thumb:''};references.set(key,m);all.set(key,m)}return key}return null;
+  };
+  for(const f of fs){if(!f||typeof f!=='object')continue;const title=hq629Text(f.title)||'Finding',classification=hq629Text(f.classification),observation=hq629Text(f.observation),followUp=hq629Text(f.followUp),concern=hq629Text(f.concern)||hq629Text(f.concerns)||(hq629Concern(f)?observation:'');
+   const signature=JSON.stringify([title,classification,observation,followUp,concern]),hash=hq629Hash(signature),count=(used.get(hash)||0)+1;used.set(hash,count);
+   const keys=[...new Set((Array.isArray(f.evidence)?f.evidence:[]).map(evidence).filter(Boolean))];
+   rows.push({key:v.id+'-'+hash+'-'+count,visit:v.number,visitId:v.id,title,classification,observation,concern,followUp,keys,simulated});
+  }
+  for(const e of recon.selectedMedia||[])if(e&&typeof e==='object')evidence(e);
+  for(const url of hq629Text(recon.mediaLinks).split(/\r?\n/))if(/^https:\/\//i.test(url.trim()))evidence({url:url.trim(),label:'Visit '+v.number+' media'});
+  // Original narrative sections stay accessible without fabricating a photo association.
+  const secs=hqPostReportSections({...p,hqRecon:recon});
+  const seen=new Set(rows.filter(x=>x.visitId===v.id).flatMap(x=>[x.observation,x.concern,x.followUp]).filter(Boolean));
+  for(const sec of secs){const isConcern=/concern|discrepanc|risk/i.test(sec.heading),isFollow=/open item|follow.up|question|next step|owner decision/i.test(sec.heading);if(!isConcern&&!isFollow)continue;for(const t of sec.paragraphs){const value=hq629Text(t);if(!value||seen.has(value))continue;seen.add(value);rows.push({key:v.id+'-text-'+hq629Hash(sec.heading+'|'+value),visit:v.number,visitId:v.id,title:sec.heading,classification:'Original report narrative',observation:'',concern:isConcern?value:'',followUp:isFollow?value:'',keys:[],simulated})}}
  }
- function showRight(){current=pack?.photos?.[ri]||null;match.replaceChildren();const general=el('option','All listing photos / findings');general.value='';match.append(general);for(const c of current?.comparisons||[]){const o=el('option',c.title);o.value=c.id;match.append(o)}if(current?.comparisons?.length)match.value=current.comparisons[0].id;imgSrc(right.img,current?'data:image/webp;base64,'+current.display.base64:null);right.caption.textContent=current?(ri+1)+' / '+pack.photos.length+' · '+current.id+' · '+current.label:'No test photos loaded';choosePair()}
- function refresh(){const existing=shared.find(x=>x.id===target.propertyId),valid=existing&&hq622Rows(existing).some(v=>v.id===select.value);pack=valid&&auth.currentUser?.uid===OWNER?hq628SessionMedia.get(key(select.value)):null;ri=0;strip.replaceChildren();for(const [i,x] of (pack?.photos||[]).entries()){const b=button(strip,'',()=>{ri=i;showRight()});b.title=x.label;const im=el('img');im.src='data:image/webp;base64,'+x.thumbnail.base64;im.alt=x.id;im.style.cssText='width:72px;height:54px;object-fit:contain';b.append(im)}status.textContent=pack?pack.photos.length+' verified private test photos loaded in this session. No cloud media writes.':'No session photos for this visit. Load the six-photo comparison package.';showRight()}
- match.onchange=choosePair;select.onchange=refresh;
- button(left.nav,'Previous listing',()=>{if(pairs.length){li=(li+pairs.length-1)%pairs.length;showLeft()}});
- button(left.nav,'Next listing',()=>{if(pairs.length){li=(li+1)%pairs.length;showLeft()}});
- button(right.nav,'Previous visit photo',()=>{if(pack?.photos.length){ri=(ri+pack.photos.length-1)%pack.photos.length;showRight()}});
- button(right.nav,'Next visit photo',()=>{if(pack?.photos.length){ri=(ri+1)%pack.photos.length;showRight()}});
- button(toolbar,'Load six-photo comparison',()=>{if(busy)return;if(select.value!==target.visitId){status.textContent='Select the active visit first.';return}file.value='';file.click()});
- file.onchange=async()=>{const f=file.files?.[0];if(!f||busy)return;busy=true;try{hq628Assert(f.size<4000000,'Package too large');const live=shared.find(x=>x.id===target.propertyId);hq628Assert(auth.currentUser?.uid===OWNER&&hq628Match(live,target),'Visit changed; reopen Details');
- status.textContent='Verifying saved listing URL matches and image digests…';const saved=await hqGalleryLoad(live.id);all=hqGalleryPhotos(live);const urls=new Set([...saved,...(Array.isArray(live.details?.photos)?live.details.photos:[]),{url:live.photoUrl}].map(x=>x.url));
- const parsed=await hq628ValidateMedia(JSON.parse(await f.text()),target,urls);
- hq628Assert(auth.currentUser?.uid===OWNER&&hq628Match(shared.find(x=>x.id===target.propertyId),target),'Visit changed during verification');hq628SessionMedia.set(key(target.visitId),parsed);select.value=target.visitId;refresh();
- }catch(e){status.textContent='Photo load stopped: '+e.message}finally{busy=false}};
- button(toolbar,'Clear session photos',()=>{if(busy)return;if(confirm('Remove only this browser session’s selected visit photos? No report or gallery changes.')){hq628SessionMedia.delete(key(select.value));refresh()}});
- button(toolbar,'Refresh listing URLs',async()=>{try{await hqGalleryLoad(target.propertyId);all=hqGalleryPhotos(original);choosePair()}catch(e){status.textContent='Gallery refresh failed: '+e.message}});
- host.append(panel);refresh();
+ const overview=p.details?.overview||{};
+ for(const [title,raw,follow] of [['Flood / hazard mapping',overview.deeperResearchFlood,'Verify flood history and property-specific flood exposure before commitment.'],['Zoning / restrictions',overview.deeperResearchZoning,'Confirm applicable zoning designation and restrictions using current authoritative records.']]){
+  const val=hq629Text(raw);if(val&&/hazard|risk|conflict|confirm|uncertain|unknown|verify|concern|restriction/i.test(val))rows.push({key:'DR-'+hq629Hash(title+'|'+val),title,classification:'Deeper Research',observation:'',concern:val,followUp:follow,keys:[],simulated:false});
+ }
+ return {p,visits,gallery,uploads,rows,all,matches};
 }
+function hq629Enlarge(m){if(!m?.src)return;const d=hq629Node('dialog');d.className='hq629-enlarge';hq629Button(d,'Close',()=>d.close());const im=hq629Node(m.video?'video':'img');im.src=m.src;im.referrerPolicy='no-referrer';im.alt=m.label;if(m.video)im.controls=true;d.append(im,hq629Node('p',m.label));document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal()}
+function hq629Thumbnail(m){const b=hq629Node('button');b.type='button';b.className='hq629-thumb';b.title=m.label;const img=hq629Node('img');img.src=m.thumb;img.alt=m.label;img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>{b.replaceChildren(hq629Node('span','Image unavailable'));b.disabled=true};b.append(img);b.onclick=()=>hq629Enlarge(m);return b}
+function hq629FindingCard(row,model,{thumbs=false,mode='all'}={}){
+ const el=hq629Node('article');el.className='hq51-media-finding hq629-finding';
+ const title=hq629Node('strong',(row.visit?'Visit '+row.visit+' · ':'')+row.title);el.append(title);
+ if(row.classification){const cls=hq629Node('span',' · '+row.classification);if(/improvement/i.test(row.classification)&&!row.concern)cls.className='hq629-improvement';title.append(cls)}
+ if(row.simulated)el.append(hq629Node('p','Simulated historical evidence — not actual inspection evidence.'));
+ const line=(label,txt,klass)=>{if(!txt)return;const p=hq629Node('p');p.className=klass||'';const b=hq629Node('b',label+': ');p.append(b,document.createTextNode(txt));el.append(p)};
+ if(mode==='all'&&row.observation)line('Findings',row.observation);
+ if(row.concern)line('Concerns',row.concern,'hq629-concern');
+ if(row.followUp)line('Follow-up',row.followUp,'hq629-follow');
+ if(thumbs&&row.keys.length){const strip=hq629Node('div');strip.className='hq629-thumb-strip';const refs=row.keys.map(k=>model.all.get(k)).filter(Boolean).sort((a,b)=>(a.kind==='recon'?0:a.kind==='listing'?1:2)-(b.kind==='recon'?0:b.kind==='listing'?1:2));for(const m of refs){if(m.thumb)strip.append(hq629Thumbnail(m));else strip.append(hq629Node('span',m.kind==='missing'?'Reference not loaded: '+m.label:m.label))}el.append(strip)}
+ return el;
+}
+function hq629MediaChanged(id){for(const el of document.querySelectorAll('[data-hq629-refresh]'))if(el.dataset.hq629Refresh===id&&typeof el.hq629Refresh==='function')el.hq629Refresh()}
+function hq629UploadTools(host,p,status){
+ if(auth.currentUser?.uid!==OWNER||me?.uid!==OWNER||hqIsArchived(p))return;
+ const target=hq628Target(p),file=hq629Node('input');file.type='file';file.accept='.json,application/json';file.hidden=true;host.append(file);let busy=false;
+ hq629Button(host,'Load six-photo comparison',()=>{if(!busy){file.value='';file.click()}});
+ hq629Button(host,'Clear test photos',()=>{if(!busy&&confirm('Clear this visit’s six session photos only?')){hq628SessionMedia.delete(p.id+'/'+target.visitId);hq629MediaChanged(p.id)}});
+ file.onchange=async()=>{const f=file.files?.[0];if(!f||busy)return;busy=true;
+ try{hq628Assert(f.size<4000000,'Package too large');const live=shared.find(x=>x.id===target.propertyId);hq628Assert(auth.currentUser?.uid===OWNER&&hq628Match(live,target),'Visit changed; reopen Details');
+ status.textContent='Checking image digests and saved listing URLs…';const saved=await hqGalleryLoad(live.id);const urls=new Set([...saved,...(Array.isArray(live.details?.photos)?live.details.photos:[]),{url:live.photoUrl}].map(x=>x.url));
+ const pack=await hq628ValidateMedia(JSON.parse(await f.text()),target,urls);hq628Assert(auth.currentUser?.uid===OWNER&&hq628Match(shared.find(x=>x.id===target.propertyId),target),'Visit changed during verification');
+ hq628SessionMedia.set(p.id+'/'+target.visitId,pack);status.textContent='Six private session photos verified. No cloud media writes.';hq629MediaChanged(p.id);
+ }catch(e){status.textContent='Photo load stopped: '+e.message}finally{busy=false}};
+}
+function hq629Selection(model,kind,index){
+ const own=kind==='listing'?model.gallery:model.uploads,other=kind==='listing'?model.uploads:model.gallery;
+ if(!own.length)return {own:null,other:null,rows:[]};
+ const selected=own[(index%own.length+own.length)%own.length],links=model.matches.get(selected.key)||new Set(),matched=other.find(x=>links.has(x.key))||null;
+ return {own:selected,other:matched,rows:model.rows.filter(r=>r.keys.includes(selected.key)||(matched&&r.keys.includes(matched.key)))};
+}
+function hq628Mount(host,input){
+ const p=shared.find(x=>x.id===input.id)||input;if(host.querySelector('[data-hq629-compare]'))return;
+ const panel=hq629Node('section');panel.dataset.hq629Compare='1';panel.className='hq629-compare';
+ const tools=hq629Node('div');tools.className='hq629-tools';const status=hq629Node('p','Private test photos are session-only; reload clears them.');status.className='small';tools.append(status);hq629UploadTools(tools,p,status);panel.append(tools);
+ const grid=hq629Node('div');grid.className='hq629-stack-grid';const left=hq629Node('div');left.className='hq51-pane hq629-photo-stack';const right=hq629Node('div');right.className='hq629-find-wrap';const box=hq629Node('div');box.className='hq51-pane hq629-find-box';box.append(hq629Node('h3','🔎 Findings & observations'));const notes=hq629Node('div');notes.className='hq629-find-scroll';box.append(notes);right.append(box);grid.append(left,right);panel.append(grid);
+ let model=hq629Model(p),li=0,ri=0,kind=model.gallery.length?'listing':'recon',chosenL=null,chosenR=null;
+ function viewer(title,which){const pane=hq629Node('div');pane.className='hq629-stack-view';pane.append(hq629Node('h3',title));const stage=hq629Node('div');stage.className='hq51-media-stage hq629-fixed-stage';const screen=hq629Node('div');screen.className='hq51-media-screen';const prev=hq629Button(stage,'❮',()=>move(which,-1));prev.className='hq51-media-prev';prev.setAttribute('aria-label','Previous '+title);stage.append(screen);const next=hq629Button(stage,'❯',()=>move(which,1));next.className='hq51-media-next';next.setAttribute('aria-label','Next '+title);const cap=hq629Node('p');cap.className='hq629-caption';pane.append(stage,cap);left.append(pane);return {screen,cap,prev,next}}
+ const l=viewer('Historical listing photographs','listing'),r=viewer('Uploaded Field Recon media','recon');
+ function show(v,m,collection,which){v.screen.replaceChildren();v.prev.disabled=v.next.disabled=!collection.length;const idx=m?collection.findIndex(x=>x.key===m.key):-1;v.cap.textContent=idx>=0?(idx+1)+' / '+collection.length+' · '+m.label+(m.visit?' · Visit '+m.visit:''):'— / '+collection.length;
+ if(!m){v.screen.append(hq629Node('div',collection.length?'No corresponding image available.':which==='recon'?'No uploaded Recon images loaded.':'No saved historical photographs.'));return}
+ const im=hq629Node(m.video?'video':'img');im.src=m.src;im.alt=m.label;im.referrerPolicy='no-referrer';if(m.video){im.controls=true;im.preload='metadata'}else{im.tabIndex=0;im.onclick=()=>hq629Enlarge(m);im.onkeydown=e=>{if(e.key==='Enter')im.click()}}im.onerror=()=>v.screen.replaceChildren(hq629Node('span','Image unavailable · evidence references retained'));v.screen.append(im)}
+ function render(){const result=hq629Selection(model,kind,kind==='listing'?li:ri);chosenL=kind==='listing'?result.own:result.other;chosenR=kind==='recon'?result.own:result.other;
+ // Retain the independent cursor; matched selection updates the counterpart only when present.
+ if(chosenL)li=model.gallery.findIndex(x=>x.key===chosenL.key);if(chosenR)ri=model.uploads.findIndex(x=>x.key===chosenR.key);
+ show(l,chosenL,model.gallery,'listing');show(r,chosenR,model.uploads,'recon');notes.replaceChildren();
+ notes.append(hq629Node('p',result.own?'Selected: '+result.own.label:'No evidence image selected.'));
+ for(const row of result.rows)notes.append(hq629FindingCard(row,model));
+ if(!result.rows.length)notes.append(hq629Node('p','No specific finding is associated with this photograph.'));notes.scrollTop=0;
+ }
+ function move(which,delta){const arr=which==='listing'?model.gallery:model.uploads;if(!arr.length)return;const visible=which==='listing'?chosenL:chosenR;let idx=which==='listing'?li:ri;if(!visible)idx=delta>0?0:arr.length-1;else idx=(idx+delta+arr.length)%arr.length;if(which==='listing')li=idx;else ri=idx;kind=which;render()}
+ panel.dataset.hq629Refresh=p.id;panel.hq629Refresh=()=>{const lk=chosenL?.key,rk=chosenR?.key;model=hq629Model(p);li=Math.max(0,model.gallery.findIndex(x=>x.key===lk));ri=Math.max(0,model.uploads.findIndex(x=>x.key===rk));if(!model.uploads.length&&kind==='recon')kind='listing';render()};
+ host.append(panel);render();
+}
+function hq629MountLists(root,p){for(const mode of ['concern','follow']){const host=root.querySelector('[data-hq629-list="'+mode+'"]');if(!host)continue;host.dataset.hq629Refresh=p.id;host.hq629Refresh=()=>{const model=hq629Model(p),rows=model.rows.filter(x=>mode==='concern'?x.concern:x.followUp);host.replaceChildren();for(const row of rows)host.append(hq629FindingCard(row,model,{thumbs:true,mode}));if(!rows.length)host.append(hq629Node('p',mode==='concern'?'No recorded concerns. This does not establish none exist.':'No outstanding follow-ups recorded.'))};host.hq629Refresh()}}
 
 function hq51MediaItems(p){if(hqProgressStage(p)==='finals')p=hq622Cumulative(p);
  const findings=Array.isArray(p.hqRecon?.postFindings)?p.hqRecon.postFindings:[];
@@ -9426,21 +9488,7 @@ function hq51MediaItems(p){if(hqProgressStage(p)==='finals')p=hq622Cumulative(p)
 function hq51MediaPairMarkup(p,scope){const items=hq51MediaItems(p),n=items.length;
  return `<section class="hq51-pair" data-hq51-media-pair="${esc(scope)}" aria-label="Field Recon photographs and associated findings"><div class="hq51-pane"><h3>🎥 Curated Field Recon media</h3><div class="hq51-media-stage"><button class="hq51-media-prev" type="button" aria-label="Previous media" ${n?'':'disabled'}>❮</button><div class="hq51-media-screen" data-hq51-screen>${n?'':'<div class="hq51-no-media">No directly accessible Recon media has been attached to this report. Historical listing photos remain in Gallery.</div>'}</div><button class="hq51-media-next" type="button" aria-label="Next media" ${n?'':'disabled'}>❯</button></div><p class="hq51-media-caption" data-hq51-caption>${n?`1 / ${n}`:'0 media items'}</p></div><div class="hq51-pane"><h3>🔎 Findings & observations for selected media</h3><div class="hq51-media-note" data-hq51-notes>${n?'Select a photo or video to view linked findings.':'No accessible media or associated image-specific observations.'}</div></div></section>`;
 }
-function hq51BindMediaPair(root,p){const items=hq51MediaItems(p);
- const pair=root.querySelector('[data-hq51-media-pair]');if(pair&&!root.querySelector('[data-hq628-media]')){const host=document.createElement('div');pair.before(host);hq628Mount(host,p)}
- root.querySelectorAll('[data-hq51-media-pair]').forEach(panel=>{
-  if(!items.length)return;
-  const screen=panel.querySelector('[data-hq51-screen]'),caption=panel.querySelector('[data-hq51-caption]'),notes=panel.querySelector('[data-hq51-notes]');let i=0;
-  const show=()=>{const m=items[i],isVideo=hq51IsVideo(m.url);screen.replaceChildren();
-   const node=document.createElement(isVideo?'video':'img');node.src=m.url;node.setAttribute('aria-label',m.label);if(isVideo){node.controls=true;node.preload='metadata'}else{node.alt=m.label;node.loading='lazy';node.referrerPolicy='no-referrer';node.tabIndex=0;node.title='Click to enlarge';node.onclick=()=>window.open(m.url,'_blank','noopener,noreferrer');node.onkeydown=e=>{if(e.key==='Enter')node.click()}}
-   node.onerror=()=>{const warning=document.createElement('span');warning.className='hq51-media-error';warning.textContent='This media URL could not be displayed. Check its source link.';screen.append(warning)};
-   screen.append(node);caption.textContent=`${i+1} / ${items.length} · ${m.label} · ${m.isListing?'Historical listing evidence':m.source||'Recon media'}`;
-   const findings=m.findings.map(f=>`<article class="hq51-media-finding"><strong>${esc(f.title||'Finding')} · ${esc(f.classification||'Not verified')}</strong><p>${esc(f.observation||'No observation recorded')}</p>${f.followUp?`<p><b>Follow-up:</b> ${esc(f.followUp)}</p>`:''}</article>`).join('');
-   notes.innerHTML=`<p><b>Media:</b> ${esc(m.label)}</p>${m.notes.map(t=>`<p>${esc(t)}</p>`).join('')}${findings||'<p>No specific concern or observation is linked to this item. It may have been retained for its unique perspective or context.</p>'}<p class="hq51-media-muted">${m.isListing?'Historical listing photograph · condition at visit not established.':'Field media URL/reference · verify actual capture date and source.'}</p><a href="${safeUrl(m.url)}" target="_blank" rel="noopener noreferrer">Open original media ↗</a>`;
-  };
-  panel.querySelector('.hq51-media-prev').onclick=()=>{i=(i+items.length-1)%items.length;show()};panel.querySelector('.hq51-media-next').onclick=()=>{i=(i+1)%items.length;show()};show();
- });
-}
+function hq51BindMediaPair(root,p){const pair=root.querySelector('[data-hq51-media-pair]');if(!pair)return;pair.replaceChildren();pair.className='hq629-media-host';hq628Mount(pair,p);hq629MountLists(root,p)}
 function hq51ProgressBar(p){const stages=[['finals','🏁 Finals'],['post-visit','Post-Visit'],['pre-analysis','Analysis'],['pre-visit','Checklist'],['deep-research','Deeper Research'],['master','Master Assessment'],['research','Research'],['commute','Commute'],['gallery','Gallery'],['overview','Overview']];return `<nav class="hq51-journey hq511-full-progression" aria-label="Complete property journey and references">${stages.map(([key,label])=>`<button type="button" class="hq51-journey-step reached ${key==='finals'?'current':''}" data-hq51-stage="${key}" aria-label="View ${esc(label)} (no status change)">${esc(label)}</button>`).join('')}</nav>`}
 function hq51BindProgressBar(root,p){
  root.querySelectorAll('[data-hq51-stage]').forEach(btn=>btn.onclick=()=>hq6020Navigate(p.id,btn.dataset.hq51Stage));
@@ -10854,4 +10902,4 @@ body.hq-details-active:not(.hq-finals-dossier) #propertyDetails .hq-detail-aeria
 }
 #parcelExplorerTools select{background:#22352b;color:#eef2eb;border:1px solid #66836f;border-radius:7px;padding:7px;max-width:180px}
 #parcelExplorerBar{flex-wrap:wrap}
-</style><style id="hq622-visit-layout">.hq622-active,.hq622-history{margin:10px 0!important}.hq622-history summary{color:#b9c7bd!important}.hq622-active>summary{color:#e8d7a0!important}.hq622-active>.details-body>.btn{margin:5px 0 10px}</style><style id="hq623-native-tiles">#parcelExplorerMap .hq623-tiles{position:absolute;inset:0;overflow:hidden;pointer-events:none}#parcelExplorerMap .hq623-tiles>img{position:absolute;max-width:none!important;max-height:none!important;object-fit:fill!important;display:block!important;pointer-events:none}#parcelExplorerMap .hq-geo-polygons{z-index:2}#parcelExplorerMap .hq-geo-status,#parcelExplorerMap .hq-geo-attribution{z-index:4}</style><style id="hq625-cancel">.hq625-cancel-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:5px 8px;flex:none;font-size:12px;color:#e8d7a0}</style><style id="hq629-aerial-style">.hq629-aerial,.hq629-map-host{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}.hq629-map-host{pointer-events:none}.hq629-map-open{position:absolute;inset:0;border:0;background:transparent;cursor:zoom-in;z-index:8}.hq629-map-open:focus-visible{outline:3px solid var(--accent);outline-offset:-4px}.hq629-map-host .hq623-tiles{position:absolute;inset:0;overflow:hidden;pointer-events:none}.hq629-map-host .hq623-tiles>img{position:absolute;max-width:none!important;max-height:none!important;object-fit:fill!important;display:block!important}.hq629-map-host .hq-geo-polygons{z-index:2}.hq629-map-host .hq-geo-status,.hq629-map-host .hq-geo-attribution{z-index:4}.hq629-print-slot:empty{display:none}</style></body></html>
+</style><style id="hq622-visit-layout">.hq622-active,.hq622-history{margin:10px 0!important}.hq622-history summary{color:#b9c7bd!important}.hq622-active>summary{color:#e8d7a0!important}.hq622-active>.details-body>.btn{margin:5px 0 10px}</style><style id="hq623-native-tiles">#parcelExplorerMap .hq623-tiles{position:absolute;inset:0;overflow:hidden;pointer-events:none}#parcelExplorerMap .hq623-tiles>img{position:absolute;max-width:none!important;max-height:none!important;object-fit:fill!important;display:block!important;pointer-events:none}#parcelExplorerMap .hq-geo-polygons{z-index:2}#parcelExplorerMap .hq-geo-status,#parcelExplorerMap .hq-geo-attribution{z-index:4}</style><style id="hq625-cancel">.hq625-cancel-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:5px 8px;flex:none;font-size:12px;color:#e8d7a0}</style><style id="hq629-aerial-style">.hq629-aerial,.hq629-map-host{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}.hq629-map-host{pointer-events:none}.hq629-map-open{position:absolute;inset:0;border:0;background:transparent;cursor:zoom-in;z-index:8}.hq629-map-open:focus-visible{outline:3px solid var(--accent);outline-offset:-4px}.hq629-map-host .hq623-tiles{position:absolute;inset:0;overflow:hidden;pointer-events:none}.hq629-map-host .hq623-tiles>img{position:absolute;max-width:none!important;max-height:none!important;object-fit:fill!important;display:block!important}.hq629-map-host .hq-geo-polygons{z-index:2}.hq629-map-host .hq-geo-status,.hq629-map-host .hq-geo-attribution{z-index:4}.hq629-print-slot:empty{display:none}</style><style id="hq629-evidence-style">.hq629-media-host,.hq629-compare{grid-column:1/-1;min-width:0;margin:12px 0}.hq629-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:9px}.hq629-tools .small{flex:1 1 200px;margin:0}.hq629-stack-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:stretch}.hq629-photo-stack{gap:14px}.hq629-stack-view{min-width:0}.hq629-stack-view h3{font-size:15px;margin:0 0 7px}.hq629-fixed-stage,.hq629-fixed-stage .hq51-media-screen{height:clamp(185px,25vw,340px)!important;min-height:0!important}.hq629-fixed-stage .hq51-media-screen>div,.hq629-fixed-stage .hq51-media-screen>span{padding:12px;text-align:center;font-size:13px;color:var(--muted)}.hq629-caption{font-size:12px;line-height:1.4;min-height:2.8em;margin:5px 0 0;overflow-wrap:anywhere}.hq629-find-wrap{position:relative;min-height:0;min-width:0}.hq629-find-box{position:absolute;inset:0;overflow:hidden;min-height:0}.hq629-find-scroll{flex:1;min-height:0;overflow-y:auto;overflow-wrap:anywhere}.hq629-finding p{white-space:pre-wrap;margin:7px 0}.hq629-concern{color:#ff9d98!important}.hq629-follow{color:#f2ce83!important}.hq629-improvement{color:#a8e2a5!important}.hq629-thumb-strip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}.hq629-thumb-strip>span{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.hq629-thumb{padding:2px;border:1px solid var(--line);background:#15251d;border-radius:5px;cursor:zoom-in;width:72px;height:54px;overflow:hidden}.hq629-thumb img{width:100%;height:100%;object-fit:contain}.hq629-enlarge{max-width:96vw;max-height:95vh;background:#192720;color:#eef2eb;border:1px solid #829e89;border-radius:10px}.hq629-enlarge img,.hq629-enlarge video{display:block;max-width:91vw;max-height:80vh;object-fit:contain}.hq629-enlarge::backdrop{background:#000b}@media(max-width:600px){.hq629-stack-grid{grid-template-columns:1fr}.hq629-find-wrap{min-height:380px}.hq629-find-box{max-height:500px}}</style></body></html>
