@@ -10688,7 +10688,7 @@ function hq638Plain(s){return String(s||'').replace(/https?:\/\/[^\s<>"\]]+/gi,'
 function hq638LegacyRows(record,p){
  const raw=String(record?.reason||'').trim();
  const match=hq638KnownAlerts().find(x=>x.address===p?.address&&x.reason===raw);
- if(match)return match.issues;
+ if(match)return match.issues.filter(issue=>!(p?.purchaseRisks?.some(r=>r.id==='p16-flood-access-20261210')&&issue.title==="Flood-exposed approach despite the property's minimal-hazard mapping"));
  const chunks=hq638Unique(raw.split(/(?:\n+|(?<=[.!?])\s+(?=[A-Z]))/).map(s=>hq638Plain(s).replace(/^(?:DR\s+\d{4}-\d{2}-\d{2}:\s*|Highest priority discrepancy:\s*)+/i,''))).filter(s=>!/^(?:Remote DR complete; external verification required\.?|Research completion is not legal or purchase clearance\.?|This alert concerns conflicting research information.*|Source:\s*.*|Checked at:\s*.*|Research discrepancy requires review\.?)$/i.test(s));
  const rows=[];for(const s of chunks){
   const prior=rows[rows.length-1],terms=t=>new Set((t.toLowerCase().match(/[a-z]{4,}/g)||[]).filter(w=>!['confirm','verify','review','requires','before','property','records','information','current','actual','reported','should','needed','research'].includes(w)));
@@ -10697,9 +10697,12 @@ function hq638LegacyRows(record,p){
   else rows.push({title:s,details:[]});
  }return rows;
 }
-function hq638IssueMarkup(rows){
- const seen=new Set();return '<ul class="hq638-issues">'+rows.filter(x=>{const k=x.title.trim().toLowerCase().replace(/\s+/g,' ').replace(/[.!?]+$/,'');if(seen.has(k))return false;seen.add(k);return true}).map(x=>'<li><strong>'+esc(x.title)+'</strong>'+(x.details?.length?'<ul>'+hq638Unique(x.details).filter(d=>d!==x.title).map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>':'')+'</li>').join('')+'</ul>';
+function hq638GroupIssues(rows){
+ const merged=new Map();const key=s=>String(s).trim().toLowerCase().replace(/\s+/g,' ').replace(/[.!?]+$/,'');
+ for(const row of rows){const k=key(row.title);if(!k)continue;if(!merged.has(k))merged.set(k,{title:row.title,details:[]});const dest=merged.get(k),seen=new Set(dest.details.map(key));for(const line of row.details||[]){const d=key(line);if(d&&d!==k&&!seen.has(d)){dest.details.push(line);seen.add(d)}}}
+ return [...merged.values()];
 }
+function hq638IssueMarkup(rows){return '<ul class="hq638-issues">'+hq638GroupIssues(rows).map(x=>'<li><strong>'+esc(x.title)+'</strong>'+(x.details.length?'<ul>'+x.details.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>':'')+'</li>').join('')+'</ul>'}
 function hq638AlertMarkup(record,p){
  const rows=Array.isArray(record?.issues)&&record.issues.length?record.issues:hq638LegacyRows(record,p);
  return rows.length?hq638IssueMarkup(rows):'<p>Review the recorded discrepancy in Deeper Research.</p>';
