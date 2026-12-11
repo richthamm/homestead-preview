@@ -10101,7 +10101,7 @@ async function hq643OpenLegacyExport(scope='all'){
 }
 
 /* v6.0.44 — PDF GVR pilot: local browser-compositor capture, one PDF per property. */
-function hq644PDFText(value){return String(value??'').replace(/[^\x20-\x7e]/g,'?').replace(/[\\()]/g,'\\/* v6.0.34 — explicit property-document GVR transaction')}
+function hq644PDFText(value){return String(value??'').replace(/[^\x20-\x7e]/g,'?').replace(/[\\()]/g,c=>'\\'+c)}
 function hq644MakePDF(pages){
  if(!pages.length)throw Error('No captured pages.');
  const enc=new TextEncoder(),parts=[],offsets=[0];let size=0;
@@ -10141,7 +10141,7 @@ async function hq644StartCapture(){
  }catch(e){stream?.getTracks().forEach(t=>t.stop());if(video)video.srcObject=null;m.setCaptureHandleConfig({handle:'',exposeOrigin:false,permittedOrigins:[]});throw e}
 }
 async function hq644LoadImage(img,url,fail){
- return new Promise(resolve=>{let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);img.onload=img.onerror=null;if(!ok){img.removeAttribute('src');img.hidden=true;fail.hidden=false}resolve(ok)};const timer=setTimeout(()=>finish(false),15000);img.onload=()=>finish(img.naturalWidth>0&&img.naturalHeight>0);img.onerror=()=>finish(false);img.referrerPolicy='no-referrer';img.src=url});
+ return new Promise(resolve=>{let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);img.onload=img.onerror=null;if(!ok){img.removeAttribute('src');img.hidden=true;fail.hidden=false}resolve(ok)};const timer=setTimeout(()=>finish(false),15000);img.onload=async()=>{if(!img.naturalWidth||!img.naturalHeight)return finish(false);try{if(img.decode)await img.decode();finish(true)}catch{finish(false)}};img.onerror=()=>finish(false);img.loading='eager';img.referrerPolicy='no-referrer';img.src=url});
 }
 const hq644Palette=[[218,42,45],[35,185,60],[35,67,221],[227,170,28],[176,43,202],[32,190,190],[235,115,30],[58,52,59]];
 async function hq644CapturePage(cap,sheet,markers){
@@ -10206,12 +10206,12 @@ async function hq644OpenExport(scope='all'){
   function paint(){
    for(const x of inventory){const c=controls.get(x.p.id),n=hq630PendingPhotos(x.p,x.raw).length;c.badge.textContent=n===0?'Complete':n===x.raw.length?'Not reviewed':'Partial';c.badge.dataset.tone=n===0?'complete':n===x.raw.length?'none':'partial';c.text.textContent=x.p.address+' · '+x.kind+' · '+n+' / '+x.raw.length+' pending'+(records.has(x.p.id)?' · PDF saved':stale.has(x.p.id)?' · changed / reconcile':'');c.input.disabled=busy||!!run||!rowsFor(x,all.checked).length}
    summary.textContent=run?records.size+' / '+run.selected.length+' property PDFs saved locally · '+stale.size+' changed or damaged'+(folder?' · '+folder.name:''):'No PDF run started.';
-   select.disabled=clear.disabled=all.disabled=busy||!!run;capture.disabled=busy||!!(run&&run.catalogHash!==catalogHash);pilot.disabled=busy||!!run;packages.disabled=busy||!records.size;choose.disabled=legacy.disabled=close.disabled=busy;reset.disabled=busy||!run;capture.textContent=run?'Resume PDF generation':'Generate selected PDFs';for(const b of downloads.querySelectorAll('button'))b.disabled=busy;
+   select.disabled=clear.disabled=all.disabled=busy||!!run;capture.disabled=busy||!!(run&&(run.catalogHash!==catalogHash||records.size+stale.size>=run.selected.length));pilot.disabled=busy||!!run;packages.disabled=busy||!records.size;choose.disabled=legacy.disabled=close.disabled=busy;reset.disabled=busy||!run;capture.textContent=run?'Resume PDF generation':'Generate selected PDFs';for(const b of downloads.querySelectorAll('button'))b.disabled=busy;
   }
   async function start(one){
    if(busy)return;let ids=run?.selected||[...controls].filter(([,c])=>c.input.checked&&!c.input.disabled).map(([id])=>id);if(one)ids=ids.slice(0,1);if(!ids.length){status.textContent='Select at least one property.';return}
    if(run&&run.catalogHash!==catalogHash){status.textContent='Assessment changed. Preserve the old output and start a fresh run.';return}
-   if(!run&&ids.length>1&&!confirm('Generate '+ids.length+' property PDFs? Test one first if you have not verified this browser’s PDF capture.'))return;
+   // Preserve the button's transient user activation for explicit browser capture permission.
    // Do not wait for any async work before requesting the browser sharing permission.
    busy=true;paint();let cap=null,overlay=null,stopped=false,job=null;
    try{
@@ -10243,7 +10243,7 @@ async function hq644OpenExport(scope='all'){
     const enc=new TextEncoder(),master=hq644Manifest(catalog,run.catalogHash,run.exportedAt,good.map(x=>x.row)),masterBlob=new Blob([JSON.stringify(master,null,2)],{type:'application/json'}),stamp=run.exportedAt.replace(/[^0-9]/g,'').slice(0,14),masterName='HQ_GVR_Master_'+stamp+'.json',groups=[];let group=[];
     const manifestFor=(items,part)=>({...hq644Manifest(catalog,run.catalogHash,run.exportedAt,items.map(x=>x.row)),part});
     const sizeOf=items=>items.reduce((n,x)=>n+x.size+512+x.row.pdfFile.length*2,0)+enc.encode(JSON.stringify(manifestFor(items,groups.length+1),null,2)).length+4096;
-    for(const rec of good){if(group.length&&sizeOf([...group,rec])>35000000){groups.push(group);group=[]}group.push(rec)}if(group.length)groups.push(group);
+    const overhead=sizeOf([]);let estimate=overhead;for(const rec of good){const bytes=sizeOf([rec])-overhead;if(group.length&&estimate+bytes>34800000){groups.push(group);group=[];estimate=overhead}group.push(rec);estimate+=bytes}if(group.length)groups.push(group);
     const build=async(items,part)=>{const entries=[];for(const x of items){const saved=await hq643DBOp(hq644RecordKey(key,run,x.row.id),'get');if(!saved||saved.size!==x.size||saved.pdf?.size!==x.size||saved.row.reportId!==x.row.reportId)throw Error('Local PDF checkpoint changed: '+x.row.address);entries.push({name:x.row.pdfFile,bytes:new Uint8Array(await saved.pdf.arrayBuffer())})}entries.push({name:'gallery_research_manifest.json',bytes:enc.encode(JSON.stringify(manifestFor(items,part),null,2))});return hq643ZIP(entries)};
     const runOutput=async fn=>{if(busy)return;busy=true;paint();try{await fn()}catch(e){status.textContent='Download stopped: '+e.message+'. Saved PDFs retained.'}finally{busy=false;paint()}};
     const outName=i=>'HQ_GVR_PDF_'+stamp+'_part_'+String(i+1).padStart(2,'0')+'.zip';
