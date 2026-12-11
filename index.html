@@ -5804,7 +5804,7 @@ function hq492OpenAbout(p){
  overlay.querySelector('[data-close-about]').focus();
 }
 function hq492WirePhoto(p,root){const photos=hqGalleryPhotos(p),frame=root.querySelector('.hq-detail-photo'),img=frame?.querySelector('img');let i=0;
- const show=()=>{if(!img||!photos.length)return;img.src=photos[i].url;img.alt=photos[i].caption||'Property photo';const count=root.querySelector('#hq492PhotoCount');if(count)count.textContent=(i+1)+'/'+photos.length};
+ const show=()=>{if(!img||!photos.length)return;img.hidden=false;const placeholder=frame?.querySelector('.hq-photo-placeholder');if(placeholder)placeholder.hidden=true;img.src=photos[i].url;img.alt=photos[i].caption||'Property photo';const count=root.querySelector('#hq492PhotoCount');if(count)count.textContent=(i+1)+'/'+photos.length};
  const prev=root.querySelector('#hq492PhotoPrev'),next=root.querySelector('#hq492PhotoNext');if(prev)prev.onclick=e=>{e.stopPropagation();if(photos.length){i=(i+photos.length-1)%photos.length;show()}};
  if(next)next.onclick=e=>{e.stopPropagation();if(photos.length){i=(i+1)%photos.length;show()}};
  if(frame){frame.style.cursor='pointer';frame.addEventListener('click',e=>{if(e.target.closest('button'))return;hqOpenGallery(p,i)})}
@@ -10329,6 +10329,7 @@ function hq627AccordionKeys(root){
  return keys;
 }
 
+let hq641DreamDetail=null;
 const hq4966RenderPropertyDetails=renderPropertyDetails;
 renderPropertyDetails=function(...args){if(hq641DreamDetail&&hq641DreamDetail.id===openPropertyId)return hq641RenderDreamDetails();const root=$('propertyDetails');const same=root?.dataset.renderedPropertyId===String(openPropertyId),previousPageY=same?root.scrollTop:0;const state=new Map();if(same)for(const [el,key] of hq627AccordionKeys(root))state.set(key,el.open);hq4966RenderPropertyDetails(...args);if(document.body.classList.contains('hq-finals-dossier'))hq4966DecorateDossier();else{const p=shared.find(x=>x.id===openPropertyId);if(p){hq6020AttachRevisit(p);const fixed=root.querySelector('.hq-detail-fixed');if(fixed)fixed.insertAdjacentHTML('afterend',hq639Specifications(p));hq629BindAerial(root,p);}}if(root){for(const [el,key] of hq627AccordionKeys(root))el.open=state.get(key)===true;if(!document.body.classList.contains('hq-finals-dossier'))root.scrollTop=previousPageY;}};
 const hq4966OpenPropertyDetails=openPropertyDetails;
@@ -10371,12 +10372,11 @@ function hq528BindMasterGrades(root,mount=document.body){root?.querySelectorAll(
 function hq528Property(id){return shared.find(p=>p.id===id)||dreamState.properties.find(p=>p.id===id)}
 function hq528DreamGradeMarkup(p){return `<div class="card-rank-column hq528-dream-grade-column">${dualBars(allTopicStats(p),p)}<div class="card-evidence-box"><div class="card-evidence-controls"><button type="button" class="card-evidence-toggle" data-card-evidence="${esc(p.id)}:wishlist" aria-expanded="false" aria-controls="dream-wishlist-${esc(p.id)}">⚔️ Master Grades</button></div>${hq530GradePlaceholder(p,'dream')}</div></div>`}
 function hq528RawRows(obj){return Object.entries(obj||{}).filter(([k,v])=>v!==null&&v!==undefined&&v!==''&&!(typeof v==='object'&&Object.keys(v).length===0)).map(([k,v])=>`<div class="dream-research-item"><b>${esc(k.replace(/([a-z])([A-Z])/g,'$1 $2'))}</b><div class="hq528-raw">${esc(typeof v==='object'?JSON.stringify(v,null,2):String(v))}</div></div>`).join('')||'<p>No additional information recorded.</p>'}
-let hq641DreamDetail=null;
 function hq528OpenDreamAssessment(p){
  if(!p||!ready)return;
  const sharedRecord=shared.find(x=>x.id===p.id),native=dreamState.properties.find(x=>x.id===p.id);
  if(sharedRecord&&native){alert('Property exists in both stores; refresh before opening.');return}
- if(sharedRecord){const fromDream=hq530DreamVisible(),ctx=hq553ReturnContext;toggleDreamPreview(false);openPropertyDetails(sharedRecord.id);if(currentView==='details'&&fromDream){detailReturnView='dream';for(const id of ['detailBack','detailBackBottom'])if($(id))$(id).textContent='← Return to '+hq553ReturnLabel('dream')}return}
+ if(sharedRecord){const fromDream=hq530DreamVisible(),ctx=hq553ReturnContext;toggleDreamPreview(false);if(ctx?.quick)hq553ReturnContext=ctx;openPropertyDetails(sharedRecord.id);if(currentView==='details'&&fromDream){detailReturnView='dream';for(const id of ['detailBack','detailBackBottom'])if($(id))$(id).textContent='← Return to '+hq553ReturnLabel('dream')}return}
  if(!native)return;
  if(currentView==='details'&&hq641DreamDetail?.id===native.id){renderPropertyDetails();return}
  const ctx=hq553ReturnContext?.quick&&hq553ReturnContext.uid===me.uid?hq553ReturnContext:hq553Capture();
@@ -10823,26 +10823,20 @@ function hq640ConsumerFact(value,optional=false){
  return t.length<=180?t:'';
 }
 // v6.0.41: project individual factual clauses, not entire research fields.
-function hq641FactClauses(value,optional=false){
+function hq641FactClauses(value){
  if(typeof value==='number')return Number.isFinite(value)?[String(value)]:[];
- if(typeof value!=='string'||!value.trim())return [];
+ if(typeof value!=='string')return [];
  const out=[];
- const lines=value.split(/\r?\n/);
- for(let line of lines){
+ for(let line of value.split(/\r?\n/)){
   if(/^\s*(?:source(?:s| date| ids?)?\s*[:=]|listing checked\b|research checked\b|checked at\b|last verified\b|external verification(?: required)?\b|outstanding\b|val review\b|---\s*previous research|CAUTION:|ALERT:|https?:\/\/|assignment\.|master\.properties|technical record|methodology|research attempt)/i.test(line))continue;
-  line=line.replace(/\s*\|\s*(?:source|assignment|master\.properties|https?:\/\/|Val review:).*$/i,'').replace(/\s+(?:External verification(?: required)?|Outstanding|Val review):.*$/i,'').replace(/\s*\[(?:Sources?|Historical research|Deeper research)[^\]]*\]/gi,'').replace(/\s*\((?:listing claim|listing only|as advertised)\)\s*/gi,' ').trim();
-  if(!line||/https?:\/\/|assignment\.properties|master\.properties|gallery\.photos\[|decoded\s+20\d\d|rawEvidenceJson|sourceIds|checkedAt|verifiedAt|endpoint|HTTP\s+\d+|20\d\d-\d\d-\d\dT\d\d:|(?:\b(?:source|research date|photo index|field key|timestamp)\s*:)/i.test(line))continue;
+  line=line.replace(/\s*\|\s*(?:source|assignment|master\.properties|https?:\/\/|Val review:).*$/i,'').replace(/\s+(?:External verification(?: required)?|Outstanding|Val review):.*$/i,'').replace(/\s*\[(?:Sources?|Historical research|Deeper research)[^\]]*\]/gi,'');
+  if(/https?:\/\/|assignment\.properties|master\.properties|gallery\.photos\[|decoded\s+20\d\d|rawEvidenceJson|sourceIds|checkedAt|verifiedAt|endpoint|HTTP\s+\d+|20\d\d-\d\d-\d\dT\d\d:/.test(line))continue;
   for(let t of line.split(/(?<=[.!?])\s+(?=[A-Z0-9])|;\s*|\s+\|\s+/)){
-   t=t.trim().replace(/^(?:LISTING CLAIM ONLY\s*[—:-]\s*|(?:the )?(?:current |2026 )?(?:listing|broker|agent|MLS|SABOR)(?: and (?:images|photos))?\s+(?:reports?|lists?|describes?|advertises?|markets?|identifies?|states?|marks?|supports?)\s+|(?:listing |broker |available )?(?:photos?|images?|aerials?)\s+(?:show|confirm|support|document|depict)\s+|(?:the )?property (?:is )?described as\s+)/i,'').replace(/\s+(?:is |are |was |were )?(?:listed|advertised|reported|documented|described)(?: by (?:the )?(?:broker|agent|listing))?\.?$/i,'').replace(/\s+in (?:the )?(?:current |2026 )?listing\.?$/i,'').trim();
-   // Do not suppress a positive clause merely because another clause is unknown.
-   // Do not turn estimates, negated facts, or future feasibility into established facts.
-   if(!t||/^(?:obtain|ask|confirm|verify|check|request|treat|do not|need|use|see |note:|this (?:does|is|screens)|no (?:verified|confirmed|documented|matched|credible|independent|evidence|record)|actual |exact |specific |full measured|public evidence|research |saved HQ|HQ |remote |current public ask|source |listing photography shows furnished)/i.test(t))continue;
-   if(/\b(?:not (?:independently )?(?:verified|confirmed|established|documented|measured|recorded|specified|identified|obtained|found|shown|known|reported)|unverified|unconfirmed|unknown|unavailable|unmeasured|unresolved|unreconciled|requires? (?:inspection|verification|confirmation)|remain[s]? (?:open|unclear|pending|unconfirmed)|could not|cannot|does not establish|does not determine|should not be interpreted|no evidence|not prove|no .* identified|blank|invoices|source-backed|research attempt|query returned|endpoint|technical|valuation model|modeled|grade \d|rubric|criterion|approval|feasibility|would |could |potential|proposed)\b/i.test(t))continue;
-   if(/^(?:none|n\/a|not applicable|[-—]+)$/i.test(t)||optional&&/^(?:no\b|none\b|without\b|absent\b)/i.test(t))continue;
-   if(/\b(?:room is furnished|furnished bedroom|walking clearances|chairs and a small table)\b/i.test(t)&&!/floor|ceiling|window|fireplace|patio|cabinet|counter/i.test(t))continue;
-   if(t.length>235)continue;
-   t=t.replace(/^[\s,:—-]+|[\s.;]+$/g,'').replace(/^./,c=>c.toUpperCase());
-   if(t.length>=2&&!out.some(x=>hq639Key(x)===hq639Key(t)))out.push(t);
+   t=t.trim().replace(/^[\s,:—-]+|[\s.;]+$/g,'');if(!t||t.length>340)continue;
+   // Leave qualifications intact until individual field rules can interpret them.
+   if(/^(?:obtain|ask|confirm|verify|check|request|treat|do not|need|use|see |note:|this (?:does|is|screens)|research |remote |saved HQ|HQ |source |listing photography shows furnished)/i.test(t))continue;
+   if(/\b(?:query returned|endpoint|raw value|source date|decoded timestamp|photo index|research attempt|field key|metadata|rubric|criterion|grade \d|source ids|assignment gallery|FEMA NFHL|TWDB|USDA|TxWRAP|EPA ECHO|NWI|FWS|GIS footprint|GIS.mapped|appraisal shape|cells screen|mapped soil unit|provider layer|public deed index|deed instrument|county permit\/as-built)\b/i.test(t))continue;
+   out.push(t);
   }
  }
  return out;
@@ -10850,71 +10844,149 @@ function hq641FactClauses(value,optional=false){
 function hq640SpecGroups(p){
  const d=p.details||{},groups=new Map(['Interior','Exterior','Garage & Workshop','Land','Utilities & Infrastructure','Guest & Rental','Financial'].map(k=>[k,new Map()]));
  const fields=[
- ['Interior','stories','Stories'],['Interior','floorplan','Floor plan'],['Interior','livingRoom','Living room'],['Interior','primaryBedroom','Primary bedroom'],['Interior','primaryBath','Primary bath'],['Interior','bedrooms','Bedrooms'],['Interior','bathrooms','Bathrooms'],['Interior','kitchen','Kitchen'],['Interior','appliances','Appliances'],['Interior','pantry','Pantry'],['Interior','laundry','Laundry'],['Interior','flooring','Flooring'],['Interior','primaryCloset','Primary closet'],['Interior','windows','Windows'],['Interior','bonusRoom','Bonus room'],['Interior','bonusRooms','Bonus rooms'],
- ['Exterior','construction','Construction'],['Exterior','siding','Siding'],['Exterior','condition','Condition'],['Exterior','roof','Roof'],['Exterior','renovations','Improvements'],['Exterior','outdoor','Outdoor living'],['Exterior','pool','Pool',true],['Exterior','hotTub','Hot tub',true],['Exterior','entertainment','Entertainment',true],['Exterior','garage','Garage'],['Exterior','garageSize','Garage size'],['Exterior','workshop','Workshop'],['Exterior','barn','Barn',true],['Exterior','storage','Storage',true],['Exterior','shed','Shed',true],['Exterior','outbuildings','Outbuildings',true],
- ['Land','land','Land'],['Land','terrain','Terrain'],['Land','access','Access'],['Land','fencing','Fencing'],['Land','perimeterFencing','Perimeter fencing'],['Land','residentialFencing','Residential fencing'],['Land','views','Views'],['Land','waterFeatures','Water features',true],['Land','drainage','Drainage'],['Land','garden','Garden',true],
- ['Utilities & Infrastructure','water','Water'],['Utilities & Infrastructure','septic','Wastewater'],['Utilities & Infrastructure','power','Power'],['Utilities & Infrastructure','electric','Electric'],['Utilities & Infrastructure','electrical','Electrical'],['Utilities & Infrastructure','plumbing','Plumbing'],['Utilities & Infrastructure','insulation','Insulation'],['Utilities & Infrastructure','hvac','HVAC'],['Utilities & Infrastructure','heating','Heating'],['Utilities & Infrastructure','cooling','Cooling'],['Utilities & Infrastructure','internet','Internet'],['Utilities & Infrastructure','rv','RV hookups',true],
- ['Guest & Rental','existing','Rental accommodations'],['Guest & Rental','history','Rental history'],['Guest & Rental','expansion','Expansion'],['Financial','monthly','Monthly income'],['Financial','expenses','Expenses']];
-
- const more=[['Interior','equipment','Appliances'],['Interior','fireplace','Fireplace'],['Interior','diningRoom','Dining room'],['Interior','bedroom2','Bedroom 2'],['Interior','bedroom3','Bedroom 3'],['Interior','closet','Primary closet'],['Exterior','yearBuilt','Year built'],['Exterior','porchDeck','Outdoor living'],['Exterior','foundation','Foundation'],['Land','acreage','Acreage'],['Land','livestockFacilities','Livestock facilities'],['Land','livestockPermissions','Livestock'],['Utilities & Infrastructure','waterHeater','Water heater'],['Guest & Rental','rentalHistory','Rental history'],['Guest & Rental','tourism','Guest accommodations'],['Financial','annualTaxes','Annual property taxes'],['Financial','propertyTaxes','Property taxes'],['Financial','taxValuation','Tax valuation']];
- fields.push(...more);
- for(const f of fields)if(['garage','garageSize','workshop','storage','shed','outbuildings'].includes(f[1]))f[0]='Garage & Workshop';
+ ['Interior','stories','Stories'],['Interior','floorplan','Floor plan'],['Interior','livingRoom','Living room'],['Interior','primaryBedroom','Primary bedroom'],['Interior','primaryBath','Primary bath'],['Interior','primaryCloset','Primary closet'],['Interior','closet','Primary closet'],['Interior','bedroom2','Bedroom 2'],['Interior','bedroom3','Bedroom 3'],['Interior','diningRoom','Dining room'],['Interior','kitchen','Kitchen'],['Interior','appliances','Appliances'],['Interior','equipment','Appliances'],['Interior','pantry','Pantry'],['Interior','laundry','Laundry'],['Interior','flooring','Flooring'],['Interior','fireplace','Fireplace'],['Interior','windows','Windows'],['Interior','bonusRoom','Bonus rooms'],['Interior','bonusRooms','Bonus rooms'],
+ ['Exterior','yearBuilt','Year built'],['Exterior','construction','Construction'],['Exterior','siding','Exterior finish'],['Exterior','foundation','Foundation'],['Exterior','condition','Condition'],['Exterior','roof','Roof'],['Exterior','renovations','Improvements'],['Exterior','outdoor','Outdoor living'],['Exterior','porchDeck','Outdoor living'],['Exterior','pool','Pool'],['Exterior','hotTub','Hot tub'],['Exterior','entertainment','Entertainment'],
+ ['Garage & Workshop','garage','Garage / carport'],['Garage & Workshop','garageSize','Garage / carport'],['Garage & Workshop','workshop','Workshop'],['Garage & Workshop','storage','Storage'],['Garage & Workshop','shed','Storage'],['Garage & Workshop','outbuildings','Outbuildings'],['Garage & Workshop','barn','Livestock facilities'],['Land','land','Terrain'],['Land','terrain','Terrain'],['Land','access','Access'],['Land','fencing','Fencing'],['Land','perimeterFencing','Perimeter fencing'],['Land','residentialFencing','Residential fencing'],['Land','views','Views'],['Land','waterFeatures','Water features'],['Land','garden','Garden'],['Land','livestockPermissions','Livestock'],['Land','livestockFacilities','Livestock'],
+ ['Utilities & Infrastructure','water','Water'],['Utilities & Infrastructure','septic','Wastewater'],['Utilities & Infrastructure','power','Power'],['Utilities & Infrastructure','electric','Power'],['Utilities & Infrastructure','electrical','Power'],['Utilities & Infrastructure','plumbing','Plumbing'],['Utilities & Infrastructure','insulation','Insulation'],['Utilities & Infrastructure','hvac','HVAC'],['Utilities & Infrastructure','heating','HVAC'],['Utilities & Infrastructure','cooling','HVAC'],['Utilities & Infrastructure','waterHeater','Water heater'],['Utilities & Infrastructure','internet','Internet'],['Utilities & Infrastructure','rv','RV hookups'],
+ ['Guest & Rental','existing','Rental accommodations'],['Guest & Rental','history','Rental history'],['Guest & Rental','rentalHistory','Rental history'],['Guest & Rental','tourism','Guest accommodations'],
+ ['Financial','monthly','Monthly income'],['Financial','expenses','Expenses'],['Financial','annualTaxes','Annual property taxes'],['Financial','propertyTaxes','Property taxes'],['Financial','taxValuation','Tax appraisal'],['Financial','financialResearch','Tax appraisal']];
  const fieldMap=new Map(fields.map(f=>[f[1],f]));
- const norm=t=>String(t).toLowerCase().replace(/\btwo\b/g,'2').replace(/\bone\b/g,'1').replace(/\bthree\b/g,'3').replace(/\bseparate\b|\bdetached\b/g,'').replace(/\bcovered\b/g,'').replace(/\b2.car\b/g,'2 car').replace(/[^a-z0-9]+/g,' ').trim();
- const add=(category,label,value,optional=false)=>{
-  const found=groups.get(category);if(!found)return;
-  let facts=hq641FactClauses(value,optional);
-  if(!facts.length)return;
-  if(!found.has(label))found.set(label,[]);
-  const saved=found.get(label);
-  for(let fact of facts){
-   if(fact.toLowerCase().startsWith(label.toLowerCase()+':'))fact=fact.slice(label.length+1).trim();
-   const n=norm(fact);if(!n)continue;
-   if(saved.some(x=>norm(x)===n))continue;
-   // Prefer the more informative version of an identical short phrase, but keep different numbers/negative claims.
-   const nums=x=>(x.match(/\d+(?:\.\d+)?/g)||[]).join(',');
-   const match=saved.findIndex(x=>{const q=norm(x);return nums(q)===nums(n)&&!/\b(?:no|not|without|except|only)\b/i.test(q+' '+n)&&(q.length>=10&&n.includes(q)||n.length>=10&&q.includes(n))});
-   if(match>=0){if(fact.length>saved[match].length)saved[match]=fact;continue}
-   if(saved.length<5)saved.push(fact);
-  }
+ const norm=t=>String(t).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const put=(category,label,fact)=>{
+  if(typeof fact!=='string'||!fact.trim())return;const g=groups.get(category);if(!g)return;fact=fact.trim().replace(/[.;]+$/,'');
+  if(!g.has(label))g.set(label,[]);const a=g.get(label),n=norm(fact);
+  if(!n||a.some(v=>norm(v)===n))return;
+  if(a.length<7)a.push(fact);
  };
- // Top-level fields are listing facts, not measurements.
- if(Number(p.acres)>0)add('Land','Acreage',String(p.acres)+' acres');
- for(const key of ['yearBuilt','stories','bedrooms','bathrooms','flooring','roof','garageSize','water','septic','hvac','propertyTaxes','annualTaxes'])if(fieldMap.has(key)&&p[key]!=null){const [c,,l,o]=fieldMap.get(key);add(c,l,p[key],o)}
- const objects=[d.structures,d.overview,d.income,d.utilities,d.interior,d.exterior,d.land,d.financial];
- for(const [category,key,label,optional] of fields)for(const obj of objects)if(obj&&Object.hasOwn(obj,key)){
-  // A construction claim cannot settle an actual recorded construction/title discrepancy.
-  if(key==='construction'&&/construction|manufactured|mobile.home|title classification/i.test(String(p.researchAlert?.reason||''))&&/\b(?:conflict|discrepanc|disagree|unresolved|label)\w*/i.test(String(p.researchAlert?.reason||''))){
-   const claim=hq641FactClauses(obj[key],optional)[0];if(claim)add(category,label,'Advertised: '+claim);continue;
-  }
-  add(category,label,obj[key],optional);
- }
  const topic=[
- [/^(?:floor plan|floorplan|layout)/i,'floorplan'],[/^(?:primary|master) bedroom/i,'primaryBedroom'],[/^(?:primary|master) (?:bath|bathroom)/i,'primaryBath'],[/^(?:primary|master) closet/i,'primaryCloset'],[/^(?:living room|great room)/i,'livingRoom'],[/^kitchen (?:size|layout|features|appliances|amenities|condition)/i,'kitchen'],[/^kitchen$/i,'kitchen'],[/^pantry/i,'pantry'],[/^laundry/i,'laundry'],[/^(?:bonus|flex) room/i,'bonusRooms'],[/^windows/i,'windows'],[/^(?:garage|carport)/i,'garage'],[/^workshop/i,'workshop'],[/^(?:storage|outbuilding)/i,'storage'],[/^roof/i,'roof'],[/^improvements? & renovation/i,'renovations'],[/^hvac/i,'hvac'],[/^(?:outdoor|porch|deck|patio)/i,'outdoor'],[/^residential fencing/i,'residentialFencing'],[/^(?:property perimeter|perimeter fencing)/i,'perimeterFencing'],[/^garden/i,'garden'],[/^water (?:supply|source|well)/i,'water'],[/^septic/i,'septic'],[/^internet/i,'internet'],[/^rv (?:hookup|parking|site)/i,'rv'],[/^rental (?:accommodations|units|structures)/i,'existing']];
- const taskField=label=>topic.find(([rx])=>rx.test(String(label||'')))?.[1];
- const fromEvidence=(label,content)=>{const key=taskField(label);if(!key)return;const f=fieldMap.get(key);if(!f)return;const [category,,nice,optional]=f;add(category,nice,content,optional)};
- // Exact room dimensions from saved checkpoint tasks, including the two supported common unit formats.
- const dimension=/\b\d{1,3}(?:\s*(?:ft|feet|['′])\s*(?:\d{1,2}\s*(?:in(?:ches)?|["″]))?)?\s*(?:x|×|by)\s*\d{1,3}\s*(?:ft|feet|['′])\s*(?:\d{1,2}\s*(?:in(?:ches)?|["″]))?/gi;
- for(const r of hq639Rows(p)){
-  if(!['verified','established','supplement'].includes(r.status))continue;
-  const key=taskField(r.label);
-  if(!key)continue;
-  const f=fieldMap.get(key);if(!f)continue;
-  for(const clause of hq641FactClauses(r.main,f[3])){
-   const matches=[...clause.matchAll(dimension)];
-   if(matches.length===1&&!/\b(?:guest cottage|guest house|other dwelling)\b/i.test(clause)){
-    const floor=clause.match(/\b(?:main (?:level|floor)|first floor|second floor|upper (?:level|floor)|downstairs|upstairs)\b/i)?.[0];
-    add(f[0],f[2],matches[0][0]+(floor?' · '+floor:''));
+ [/^(?:floor plan|floorplan|layout)/i,'floorplan'],[/^(?:primary|master) bedroom/i,'primaryBedroom'],[/^(?:primary|master) (?:bath|bathroom)/i,'primaryBath'],[/^(?:primary|master) closet/i,'primaryCloset'],[/^(?:living room|great room)/i,'livingRoom'],[/^kitchen/i,'kitchen'],[/^pantry/i,'pantry'],[/^laundry/i,'laundry'],[/^(?:bonus|flex) room/i,'bonusRooms'],[/^windows/i,'windows'],[/^(?:garage|carport)/i,'garage'],[/^workshop/i,'workshop'],[/^(?:storage|outbuilding)/i,'storage'],[/^roof/i,'roof'],[/^improvements? & renovation/i,'renovations'],[/^hvac/i,'hvac'],[/^(?:outdoor|porch|deck|patio|tiled entry patio)/i,'outdoor'],[/^residential fencing/i,'residentialFencing'],[/^(?:property perimeter|perimeter fencing)/i,'perimeterFencing'],[/^garden/i,'garden'],[/^water (?:supply|source|well)/i,'water'],[/^septic/i,'septic'],[/^internet/i,'internet'],[/^rv (?:hookup|parking|site)/i,'rv'],[/^rental (?:accommodations|units|structures)/i,'existing']];
+ const corpus=new Map();
+ const collect=(key,value)=>{if(!fieldMap.has(key)||value==null)return;const a=corpus.get(key)||[];for(const c of hq641FactClauses(value))if(!a.includes(c))a.push(c);corpus.set(key,a)};
+ for(const obj of [d.structures,d.overview,d.income,d.utilities,d.interior,d.exterior,d.land,d.financial])for(const [key,value] of Object.entries(obj||{}))collect(key,value);
+ // No generic scan of notes, grade scores, or raw JSON.
+ for(const key of ['yearBuilt','stories','flooring','roof','garageSize','water','septic','hvac','propertyTaxes','annualTaxes'])if(p[key]!=null)collect(key,p[key]);
+ for(const r of hq639Rows(p)){if(!['verified','established','supplement'].includes(r.status))continue;const key=topic.find(([rx])=>rx.test(String(r.label||'')))?.[1];if(key)collect(key,r.main)}
+ for(const report of hq630Reports(p))for(const f of report.findings||[]){if(f.concern||/potential concern|simulated|conflict|uncertain/i.test(String(f.classification||'')))continue;const key=topic.find(([rx])=>rx.test(String(f.title||'')))?.[1];if(key)collect(key,f.observation)}
+ if(Number(p.acres)>0)put('Land','Acreage',String(p.acres)+' acres');
+ // A field-specific, affirmative feature matcher. Do not infer presence from a negated or hypothetical mention.
+ const blocked=/\b(?:no|none|not|without|unknown|unavailable|unverified|unconfirmed|unresolved|unclear|could|would|may|might|potential|proposed|requires?|needs?|notwithstanding|appears to be|does not|conflict|discrepancy|not established|not documented)\b/i;
+ const sourceWords=/\b(?:MLS|SABOR|IDX|Redfin|Zillow|Movoto|CAD|appraisal|public source|public feed|prior HQ|saved listing|score evidence|record ID|photo \d+|gallery|broker|listing|source|marketing|evidence|market value|recorded|documented|verified|inspection|permit|invoices|survey|dated|model|separate questions|terms|confirmation|coverage|query|classif(?:y|ies|ication))\b/i;
+ const historical=/\b(?:20[0-2]\d (?:sale|listing|marketing|broker)|prior listing|older listing|previous listing|historical|formerly|previously)\b/i;
+ const positive=c=>!blocked.test(c)&&!historical.test(c);
+ const dimRx=/\b(\d{1,3})(?:\s*(?:ft|feet|['′])\s*(?:(\d{1,2})\s*(?:in(?:ches)?|["″]))?)?\s*(?:x|×|by)\s*(\d{1,3})\s*(?:ft|feet|['′])\s*(?:(\d{1,2})\s*(?:in(?:ches)?|["″]))?/gi;
+ const dimensions=(c)=>[...c.matchAll(dimRx)].map(m=>m[1]+' ft'+(m[2]?' '+m[2]+' in':'')+' × '+m[3]+' ft'+(m[4]?' '+m[4]+' in':''));
+ const roomKeys=new Set(['livingRoom','primaryBedroom','primaryBath','bedroom2','bedroom3','diningRoom','kitchen','garage','garageSize','workshop']);
+ const rules={
+  stories:[[/\b(?:one|single)[ -]stor(?:y|ey)\b|\b1\s*stor(?:y|ey)\b|\bone.level (?:home|house)\b/i,'1 story'],[/\b(?:two|2)[ -]stor(?:y|ey|ies)\b/i,'2 stories'],[/\b(?:all bedrooms downstairs|main.level primary (?:bedroom|suite))\b/i,'Primary bedroom on main level']],
+  floorplan:[[/\bopen (?:main )?(?:living|floor plan|concept|plan)\b|\bliving\/dining combination\b/i,'Open living / dining'],[/\bdefined adjacent space\b|\bseparate kitchen\b/i,'Separate kitchen'],[/\bbreakfast (?:counter|bar)\b/i,'Breakfast counter'],[/\bmultiple living areas\b/i,'Multiple living areas']],
+  livingRoom:[[/\bvaulted ceiling/i,'Vaulted ceiling'],[/\bmasonry fireplace\b/i,'Masonry fireplace'],[/\b(?:wood.burning )?fireplace\b/i,'Fireplace'],[/\blarge windows\b/i,'Large windows'],[/\bopen to kitchen and dining\b/i,'Open to kitchen and dining']],
+  primaryBath:[[/\b(?:separate (?:hammered )?copper (?:soaking )?tub and steam shower|copper soaking tub and steam shower)\b/i,'Copper soaking tub & steam shower'],[/\bseparate (?:tub and shower|shower and tub)\b/i,'Separate tub & shower'],[/\b(?:pair of sinks|dual sinks|double vanity|two sinks)\b/i,'Dual sinks'],[/\bglass shower\b|\bshower stall\b/i,'Glass / separate shower']],
+  primaryCloset:[[/\bwalk.in(?:.style)? (?:closet|space)\b/i,'Walk-in-style closet'],[/\bcedar closet\b/i,'Cedar closet'],[/\bcloset.*\bshelving\b|\bshelving.*\bcloset\b/i,'Closet shelving']],
+  closet:[[/\bwalk.in(?:.style)? (?:closet|space)\b/i,'Walk-in-style closet'],[/\bcedar closet\b/i,'Cedar closet']],
+  kitchen:[[/\bL.shaped\b/i,'L-shaped layout'],[/\bisland or bar\b/i,'Island / breakfast bar'],[/\bkitchen island\b|\bwith an island\b/i,'Island'],[/\bbreakfast (?:bar|counter)\b/i,'Breakfast bar'],[/\b(?:granite|quartz|solid surface|solid) (?:countertops?|counters)\b/i,'MATCH'],[/\btwo.tone cabinets\b/i,'Two-tone cabinets'],[/\bwood.toned cabinetry\b/i,'Wood-toned cabinetry'],[/\btiled backsplash\b|\btile backsplash\b/i,'Tile backsplash'],[/\bstainless steel appliances\b/i,'Stainless steel appliances'],[/\bbuilt.in oven\b/i,'Built-in oven'],[/\bcooktop\b/i,'Cooktop'],[/\belectric range\b/i,'Electric range']],
+  appliances:[[/\bdishwasher\b/i,'Dishwasher'],[/\bmicrowave\b/i,'Microwave'],[/\b(?:electric |gas )?range\b/i,'MATCH'],[/\brefrigerator\b|\bfridge\b/i,'Refrigerator'],[/\bcooktop\b/i,'Cooktop'],[/\bbuilt.in oven\b/i,'Built-in oven'],[/\bwater softener\b/i,'Water softener']],
+  equipment:[[/\bdishwasher\b/i,'Dishwasher'],[/\bmicrowave\b/i,'Microwave'],[/\b(?:electric |gas )?range\b/i,'MATCH'],[/\brefrigerator\b|\bfridge\b/i,'Refrigerator'],[/\bwater softener\b/i,'Water softener']],
+  pantry:[[/\bwalk.in pantry\b/i,'Walk-in pantry'],[/\b(?:dedicated|large|butler.s) pantry\b/i,'MATCH'],[/^\s*pantry\s*$/i,'Pantry']],
+  laundry:[[/\b(?:main.level |main )?(?:laundry|utility) room\b/i,'Laundry / utility room'],[/\b(?:built.in storage|room with storage)\b/i,'Built-in storage'],[/\bside.by.side machines\b/i,'Side-by-side laundry machines'],[/\b(?:separate )?stacked units in the cottage\b/i,'Stacked laundry in guest cottage'],[/\b(?:mudroom|mud room)\b/i,'Mudroom']],
+  flooring:[[/\b(?:hardwood|laminate|vinyl plank|luxury vinyl|ceramic tile|tile|carpet|wood|concrete) (?:flooring|floors?)\b/i,'MATCH']],
+  fireplace:[[/\bwood.burning\b/i,'Wood-burning fireplace'],[/\bgas fireplace\b/i,'Gas fireplace'],[/\bmasonry fireplace\b/i,'Masonry fireplace']],
+  windows:[[/\blarge (?:multi.pane )?windows\b/i,'Large windows'],[/\bmultiple windows in the main living area and bedrooms\b/i,'Windows in living area and bedrooms'],[/\bwindows at the kitchen sink\b/i,'Kitchen sink window'],[/\bmulti.sided windows\b/i,'Windows on multiple sides']],
+  bonusRooms:[[/\bseparate wood.paneled (?:fireplace )?room\b/i,'Separate wood-paneled room'],[/\bmultiple living areas\b/i,'Multiple living areas'],[/\bscreened porch\b/i,'Screened porch'],[/\b(?:bonus room|den|office|game room)\b/i,'MATCH']],
+  construction:[[/\blog.style\b|\blog style\b/i,'Log-style home'],[/\blog interior\b/i,'Log interior'],[/\bstone (?:single.family |residential |site.built )?(?:house|home|residence)\b/i,'Stone residence'],[/\bslab foundation\b/i,'Slab foundation'],[/\bmixed exterior surfaces\b/i,'Mixed exterior finish'],[/\bmanufactured (?:home|residence)\b/i,'Manufactured home'],[/\bsite.built (?:home|residence)\b/i,'Site-built home'],[/\b(?:brick|stucco|stone|wood) (?:exterior|siding|finish)\b/i,'MATCH']],
+  siding:[[/\b(?:brick|stucco|stone|wood|metal|fiber cement|vinyl) (?:exterior|siding|finish)\b/i,'MATCH']],
+  foundation:[[/\b(?:slab|pier.and.beam|crawlspace) (?:foundation)?\b/i,'MATCH']],
+  condition:[[/\bmain and guest (?:houses|homes) described as remodeled\b|\bremodeled main and guest homes\b/i,'Remodeled main and guest homes'],[/\bfinished interiors\b/i,'Finished interiors'],[/\b(?:foundation (?:work|leveling|repair)(?: in)? 2024|2024 foundation (?:work|leveling|repair))\b/i,'2024 foundation work (reported)']],
+  roof:[[/\bcomposition roof\b|\bcomposition shingles?\b/i,'Composition roof'],[/\bmetal roof\b|^metal$/i,'Metal roof'],[/\b(?:tile|slate|asphalt shingle|standing seam metal) roof\b/i,'MATCH']],
+  renovations:[[/\bremodeled main and guest homes\b/i,'Remodeled main and guest homes'],[/\bremodeled primary suite\b/i,'Remodeled primary suite'],[/\b(?:foundation (?:work|leveling\/repair|leveling|repair)(?: in)? 2024|2024 foundation (?:work|leveling|repair))\b/i,'2024 foundation work (reported)'],[/\bnew septic(?: in)? 2024\b|\b2024 septic replacement\b/i,'2024 septic replacement (reported)']],
+  outdoor:[[/\blarge front porch\b/i,'Large front porch'],[/\bcovered porch\b/i,'Covered porch'],[/\bfront porch\b/i,'Front porch'],[/\bscreened porch\b/i,'Screened porch'],[/\b(?:guest.house|guesthouse|cottage) deck\b/i,'Guest cottage deck'],[/\bcovered deck\b/i,'Covered deck'],[/\b(?:tiled (?:exterior )?entry patio|tiled patio)\b/i,'Tiled entry patio'],[/\bcovered patio\b/i,'Covered patio'],[/\bgazebo\b/i,'Gazebo'],[/\bfire pit\b/i,'Fire pit'],[/\boutdoor kitchen\b/i,'Outdoor kitchen'],[/\bpergola\b/i,'Pergola']],
+  porchDeck:[[/\bcovered porch\b/i,'Covered porch'],[/\bscreened porch\b/i,'Screened porch'],[/\bfront porch\b/i,'Front porch'],[/\bcovered deck\b/i,'Covered deck'],[/\b(?:large |wraparound )?deck\b/i,'MATCH']],
+  pool:[[/\b(?:in.ground|above.ground|heated|private|swimming) pool\b/i,'MATCH'],[/^\s*pool\s*$/i,'Pool']],
+  hotTub:[[/\bhot tub\b/i,'Hot tub'],[/\bspa\b/i,'Spa']],
+  entertainment:[[/\bgazebo\b/i,'Gazebo'],[/\bfire pit\b/i,'Fire pit'],[/\b(?:pavilion|outdoor kitchen|pergola)\b/i,'MATCH']],
+  garage:[[/\b(?:two|2) (?:separate |detached |covered )*(?:two|2)[ -]car carports\b/i,'Two 2-car carports'],[/\b(?:one|1|two|2|three|3|four|4)[ -]car (?:enclosed )?garage\b/i,'MATCH'],[/\b(?:one|1|two|2|three|3|four|4)[ -]car carport\b(?!s)/i,'MATCH'],[/\bopen.sided covered parking\b/i,'Open-sided covered parking'],[/\bdetached garage\b/i,'Detached garage'],[/\battached garage\b/i,'Attached garage'],[/\benclosed garage\b/i,'Enclosed garage']],
+  workshop:[[/\bworkshop\b/i,'Workshop'],[/\bdetached (?:red )?outbuilding\b/i,'Detached outbuilding'],[/\bconcrete.type floor\b|\bconcrete floor\b/i,'Concrete-type floor'],[/\bworkbenches\b/i,'Workbenches'],[/\bair.conditioned (?:hobby\/art )?workshop\b/i,'Air-conditioned workshop']],
+  storage:[[/\b(?:storage building|storage shed|storage barn|pump house)\b/i,'MATCH'],[/\btwo storage buildings\b/i,'Two storage buildings']],
+  shed:[[/\b(?:storage shed|shed)\b/i,'Shed']],
+  outbuildings:[[/\b(?:storage building|storage shed|workshop|barn|pump house)\b/i,'MATCH']],
+  barn:[[/\blivestock stalls\b/i,'Livestock stalls'],[/\bhorse (?:barn|arena|stalls)\b/i,'MATCH'],[/\bchicken coop\b/i,'Chicken coop'],[/^\s*barn\s*$/i,'Barn']],
+  land:[[/\bgently rolling\b/i,'Gently rolling terrain'],[/\b(?:partly|partially) wooded\b/i,'Partly wooded'],[/\b(?:mature trees|wooded screening)\b/i,'Mature trees / wooded areas'],[/\b(?:sloping|sloped|slopes)\b/i,'Sloping areas'],[/\b(?:seasonal creek|creek - seasonal)\b/i,'Seasonal creek'],[/\bopen areas around the (?:build cluster|improvements)\b/i,'Open areas around improvements'],[/\bpasture\b/i,'Pasture']],
+  terrain:[[/\bgently rolling\b/i,'Gently rolling terrain'],[/\b(?:partly|partially) wooded\b/i,'Partly wooded'],[/\b(?:level|flat) land\b/i,'Level areas'],[/\bsloping\b/i,'Sloping areas']],
+  access:[[/\basphalt county road access\b/i,'Asphalt county road access'],[/\b(?:paved|unpaved|gravel) (?:road|drive|driveway)\b/i,'MATCH'],[/\bcurved on.site drive\b/i,'Curved driveway'],[/\bgravel parking\b/i,'Gravel parking'],[/\bhighway frontage\b/i,'Highway frontage']],
+  fencing:[[/\bfully fenced and cross.fenced\b/i,'Fully fenced & cross-fenced'],[/\bfully fenced\b/i,'Fully fenced'],[/\bhigh.fenc(?:ed|ing)\b/i,'High fencing'],[/\bpartial fencing\b/i,'Partial fencing'],[/\bwire fence\b/i,'Wire fence']],
+  perimeterFencing:[[/\bfully fenced\b/i,'Fully fenced'],[/\bhigh.fenc(?:ed|ing)\b/i,'High fencing'],[/\bwire fence line\b/i,'Visible wire fence line']],
+  residentialFencing:[[/\bchain.link residential yard fencing\b/i,'Chain-link yard fencing'],[/\bfenced (?:residential |home |dog )?yard\b/i,'Fenced yard'],[/\bpet enclosure\b/i,'Pet enclosure']],
+  views:[[/\b(?:open long views|open views|long views|hill country views|country view|scenic views)\b/i,'Open views'],[/\bwooded screening\b/i,'Wooded screening'],[/\b(?:partly|partially) wooded\b/i,'Partly wooded']],
+  waterFeatures:[[/\bseasonal creek\b/i,'Seasonal creek'],[/\b(?:private |stock |spring.fed )?pond\b/i,'MATCH'],[/\b(?:river|creek) frontage\b/i,'MATCH']],
+  garden:[[/\b(?:two|2) raised (?:garden )?beds\b/i,'Two raised garden beds'],[/\braised (?:garden )?beds\b/i,'Raised garden beds'],[/\bchicken coop\b|\bpoultry setup\b/i,'Chicken coop'],[/\bgreenhouse\b/i,'Greenhouse'],[/\borchard\b/i,'Orchard']],
+  livestockPermissions:[[/\b(?:horses allowed|horses are advertised as allowed|horses and hunting permitted)\b/i,'Horses allowed (advertised)'],[/\blivestock stalls\b|\bphysical stalls\b/i,'Livestock stalls'],[/\bchicken coop\b|\bphotos show a coop\b/i,'Chicken coop']],
+  livestockFacilities:[[/\blivestock stalls\b/i,'Livestock stalls'],[/\bhorse (?:barn|arena|stalls)\b/i,'MATCH'],[/\bchicken coop\b/i,'Chicken coop']],
+  water:[[/\bprivate well\b/i,'Private well'],[/\btwo water wells\b|\btwo wells\b/i,'Two wells'],[/\bcommunity water\b/i,'Community water'],[/\b(?:municipal|city|public) water\b/i,'Public water']],
+  septic:[[/\b(?:existing )?septic (?:system )?advertised\b|\bseptic system\b|\bexisting septic\b/i,'Septic system'],[/\b(?:new septic|septic replacement).{0,20}\b2024\b|\b2024 septic replacement\b/i,'2024 septic replacement (reported)'],[/\b(?:public|city|municipal) sewer\b/i,'Public sewer'],[/\bwell and septic\b|\bwell, septic\b/i,'Septic system']],
+  power:[[/\bBandera Electric Cooperative\b|\bBEC electric\b/i,'Bandera Electric Cooperative'],[/\belectricity connected\b|\belectricity on site\b/i,'Electricity connected'],[/\bunderground (?:power|electric|lines)\b/i,'Underground electrical lines'],[/\b(?:200|400)[ -]?amp (?:service|panel)\b/i,'MATCH']],
+  electric:[[/\belectricity connected\b|\belectricity on site\b/i,'Electricity connected']],
+  hvac:[[/\bcentral electric heat(?:ing)?\b/i,'Central electric heat'],[/\bcentral (?:AC|air conditioning|cooling)\b|central electric heating and cooling/i,'Central cooling'],[/\btwo central HVAC units\b|\btwo central (?:AC|air conditioning) units\b/i,'Two central HVAC units'],[/\battic fan\b/i,'Attic fan'],[/\bheat pump\b/i,'Heat pump'],[/\bmini.split\b/i,'Mini-split']],
+  heating:[[/\bcentral electric heat(?:ing)?\b/i,'Central electric heat'],[/\bheat pump\b/i,'Heat pump'],[/\b(?:gas|propane) heat\b/i,'MATCH']],
+  cooling:[[/\bcentral (?:AC|air conditioning|cooling)\b/i,'Central cooling'],[/\bmini.split\b/i,'Mini-split']],
+  waterHeater:[[/\b(?:electric|gas|tankless) water heater\b/i,'MATCH']],
+  internet:[[/\bhigh.speed internet\b/i,'High-speed internet advertised'],[/\bfiber (?:installed|connected)\b/i,'Fiber connected']],
+  rv:[[/\b(?:full RV hookups?|RV space with water, sewer and electric hookups|RV (?:pad|site|space) with (?:water|power|electricity|sewer))\b/i,'MATCH'],[/\b(?:30|50).amp RV (?:hookup|service)\b/i,'MATCH']],
+  existing:[[/\b(?:separate|detached|remodeled) (?:finished )?(?:guest ?house|guest home|guest cottage|cottage)\b/i,'Detached guest cottage'],[/\b(?:two|2) manufactured residences\b/i,'Two manufactured residences'],[/\b(?:main home|main residence)\s*(?:2 bedrooms\/2 baths|2\/2|2BR\/2BA)\b/i,'Main home: 2 beds / 2 baths'],[/\b(?:separate guest home|guest (?:house|cottage)|detached cottage)\s*(?:1 bedroom\/1 bath|1\/1|1BR\/1BA)\b/i,'Guest cottage: 1 bed / 1 bath']],
+  history:[[/\b(?:public marketing is documented|publicly advertised as lodging)\b/i,'Publicly marketed lodging']],
+  rentalHistory:[[/\b(?:public marketing is documented|publicly advertised as lodging)\b/i,'Publicly marketed lodging']],
+  tourism:[[/\bdetached unit with deck, full kitchen, lounge and laundry\b/i,'Guest cottage: deck, kitchen, lounge & laundry'],[/\bprivate outdoor space\b/i,'Private outdoor space']],
+ };
+ const simpleAllowed=new Set(['stories','floorplan','livingRoom','primaryBedroom','primaryBath','primaryCloset','closet','bedroom2','bedroom3','diningRoom','kitchen','appliances','equipment','pantry','laundry','flooring','fireplace','windows','bonusRoom','bonusRooms','construction','siding','foundation','condition','roof','outdoor','porchDeck','pool','hotTub','entertainment','garage','garageSize','workshop','storage','shed','outbuildings','barn','terrain','land','access','fencing','perimeterFencing','residentialFencing','views','waterFeatures','garden','livestockPermissions','livestockFacilities','water','septic','power','electric','plumbing','insulation','hvac','heating','cooling','waterHeater','internet','rv','existing']);
+ const exactSimple=/^(?:\d+\s*(?:stories|story|car garage|car carport)|(?:one|two|three) stor(?:y|ies)|open(?: concept| floor plan)?|single.story|main level|downstairs|upstairs|metal|composition|tile|hardwood|carpet|vinyl|laminate|(?:private |shared |community )?well|septic|electric|central|gas|propane|none|(?:large |covered |screened |front |back )?(?:porch|patio|deck)|(?:detached |attached )?(?:garage|workshop|carport)|fenced|partially fenced|cross.fenced|rolling|level|wooded|(?:in.ground|above.ground) pool|hot tub|fireplace|pantry|laundry room|guest house|guest cottage)$/i;
+ const constructionConflict=/construction|manufactured|mobile.home|title classification/i.test(String(p.researchAlert?.reason||''))&&/\b(?:conflict|discrepanc|disagree|unresolved|label)\w*/i.test(String(p.researchAlert?.reason||''));
+ for(const [category,key,label] of fields){
+  const clauses=corpus.get(key)||[];
+  for(const c of clauses){
+   // Financial facts use explicit values only. Tax appraisal is never a tax bill.
+   if(['taxValuation','financialResearch'].includes(key)){
+    const m=c.match(/(?:tax market\/appraised value|CAD market value|CAD preliminary tax value|tax value|tax appraisal)\s*(?:is|of|:)?\s*(\$[\d,]+(?:\.\d{2})?)/i);if(m)put(category,label,m[1]+' (tax appraisal)');
+    if(/\b(?:no agricultural special appraisal shown|\$0 agricultural (?:market )?valuation)\b/i.test(c))put(category,'Agricultural valuation','No special agricultural valuation shown');
+    continue;
    }
+   if(['annualTaxes','propertyTaxes','expenses','monthly'].includes(key)){
+    if(blocked.test(c)||/estimate|model|potential|projection|comp(?:arable)?s?\b|asking price|market value|no attributable|unverified/i.test(c))continue;
+    const m=c.match(/\$[\d,]+(?:\.\d{2})?/);if(m&&c.length<=95&&!sourceWords.test(c)&&(/annualTaxes|propertyTaxes|expenses/.test(key)||/\b(?:per month|monthly|\/mo)\b/i.test(c)))put(category,label,c);continue;
+   }
+   if(key==='yearBuilt'){const m=c.match(/\b(?:18|19|20)\d\d\b/);if(m&&c.length<=32&&positive(c))put(category,label,m[0]);continue}
+   if(key==='construction'){const y=c.match(/\b(?:built|constructed) (?:in )?((?:18|19|20)\d\d)\b/i);if(y&&positive(c))put(category,'Year built',y[1])}
+   if(key==='waterFeatures'&&/\bnearby swimming hole\b/i.test(c))put(category,'Nearby water feature','Swimming hole nearby; access unverified');
+   if(key==='history'||key==='rentalHistory'||key==='monthly'){
+    if(/\b(?:no (?:documented|verified|established) (?:rental )?(?:income|revenue|cash flow)|no income figure was recorded|operating income not documented|no attributable bookings or cash flow)\b/i.test(c))put('Guest & Rental','Rental income','Not documented');
+   }
+   if(!positive(c))continue;
+   if(roomKeys.has(key)){
+    const roomSafe=!/\b(?:guest cottage|guest house|other dwelling)\b/i.test(c)||/^(?:guest|secondary) bedroom/i.test(label);
+    if(roomSafe)for(const dim of dimensions(c))put(category,label,dim);
+    if(/\b(?:main.level|first floor|downstairs)\b/i.test(c))put(category,label,'Main level');
+    else if(/\b(?:second floor|upper level|upstairs)\b/i.test(c))put(category,label,'Upper level');
+   }
+   if((key==='outdoor'||key==='porchDeck')&&/\bscreened porch\b/i.test(c))for(const dim of dimensions(c))put(category,label,'Screened porch: '+dim);
+   if(key==='hvac'){
+    if(/\b(?:electric water heaters?|water heaters? \(two or more\))\b/i.test(c))put(category,'Water heater','Electric');
+    if(/\bwood.burning masonry fireplace\b/i.test(c))put('Interior','Fireplace','Wood-burning masonry fireplace');
+   }
+   for(const [rx,format] of rules[key]||[]){
+    const match=c.match(rx);if(!match)continue;
+    let value=format==='MATCH'?match[0].replace(/^./,x=>x.toUpperCase()):format;
+    if(key==='construction'&&constructionConflict&&!/foundation|finish|interior/i.test(value))value+=' (advertised; classification unresolved)';
+    put(category,label,value);
+   }
+   // Short exact structured values are useful on sparse listings. No freeform research sentence fallback.
+   const v=c.replace(/\s*\((?:listing claim|as advertised)\)\s*/gi,'').trim();
+   if(simpleAllowed.has(key)&&exactSimple.test(v)&&!sourceWords.test(v)&&!/^(?:none|well|electric|central|open)$/i.test(v))put(category,label,v.replace(/^./,x=>x.toUpperCase()));
   }
-  fromEvidence(r.label,r.main);
  }
- for(const report of hq630Reports(p))for(const f of report.findings||[]){
-  if(f.concern||/potential concern|simulated|conflict|uncertain/i.test(String(f.classification||'')))continue;
-  fromEvidence(f.title,f.observation);
+ // Remove redundant, less-specific variants rather than repeating facts.
+ for(const [,items] of groups)for(const [label,values] of items){
+  let v=values.filter(x=>!(x==='Fireplace'&&values.some(y=>/masonry|wood.burning|gas fireplace/i.test(y)))&&!(x==='Front porch'&&values.includes('Large front porch'))&&!(x==='Raised garden beds'&&values.includes('Two raised garden beds'))&&!(x==='Fully fenced'&&values.includes('Fully fenced & cross-fenced'))&&!(x==='Island'&&values.includes('Island / breakfast bar'))&&!(x==='Separate tub & shower'&&values.some(y=>/copper soaking tub/i.test(y))));
+  items.set(label,v);
  }
- // Preserve distinct, concise facts in one row for each topic.
- return [...groups].map(([name,items])=>[name,[...items].filter(([,facts])=>facts.length).map(([label,facts])=>({label,value:facts.join(' · ')}))]).filter(([,items])=>items.length);
+ // Use a consistent topic order, including only recognized and supported facts.
+ return [...groups].map(([category,items])=>[category,[...items].filter(([,a])=>a.length).map(([label,a])=>({label,value:a.join(' · ')}))]).filter(([,a])=>a.length);
 }
 function hq639Specifications(p){
  const content=hq640SpecGroups(p).map(([name,items])=>'<section><h4>'+esc(name)+'</h4><dl>'+items.map(i=>'<dt>'+esc(i.label)+'</dt><dd>'+esc(i.value)+'</dd>').join('')+'</dl></section>').join('');
