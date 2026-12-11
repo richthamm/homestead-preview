@@ -10871,8 +10871,9 @@ function hq640SpecGroups(p){
  // A field-specific, affirmative feature matcher. Do not infer presence from a negated or hypothetical mention.
  const blocked=/\b(?:no|none|not|without|unknown|unavailable|unverified|unconfirmed|unresolved|unclear|could|would|may|might|potential|proposed|requires?|needs?|notwithstanding|appears to be|does not|conflict|discrepancy|not established|not documented)\b/i;
  const sourceWords=/\b(?:MLS|SABOR|IDX|Redfin|Zillow|Movoto|CAD|appraisal|public source|public feed|prior HQ|saved listing|score evidence|record ID|photo \d+|gallery|broker|listing|source|marketing|evidence|market value|recorded|documented|verified|inspection|permit|invoices|survey|dated|model|separate questions|terms|confirmation|coverage|query|classif(?:y|ies|ication))\b/i;
- const historical=/\b(?:20[0-2]\d (?:sale|listing|marketing|broker)|prior listing|older listing|previous listing|historical|formerly|previously)\b/i;
- const positive=c=>!blocked.test(c)&&!historical.test(c);
+ const historical=/\b(?:prior listing|older listing|previous listing|historical|formerly|previously)\b/i;
+ const currentYear=Math.max(...[p.listingVerifiedAt,p.researchLastChecked].map(x=>Number(String(x||'').slice(0,4))).filter(x=>x>=1900&&x<=2100),0)||new Date().getFullYear();
+ const positive=c=>{const dated=c.match(/\b((?:19|20)\d{2}) (?:sale|listing|marketing|broker)\b/i);return !blocked.test(c)&&!historical.test(c)&&(!dated||Number(dated[1])>=currentYear)};
  const dimRx=/\b(\d{1,3})(?:\s*(?:ft|feet|['′])\s*(?:(\d{1,2})\s*(?:in(?:ches)?|["″]))?)?\s*(?:x|×|by)\s*(\d{1,3})\s*(?:ft|feet|['′])\s*(?:(\d{1,2})\s*(?:in(?:ches)?|["″]))?/gi;
  const dimensions=(c)=>[...c.matchAll(dimRx)].map(m=>m[1]+' ft'+(m[2]?' '+m[2]+' in':'')+' × '+m[3]+' ft'+(m[4]?' '+m[4]+' in':''));
  const roomKeys=new Set(['livingRoom','primaryBedroom','primaryBath','bedroom2','bedroom3','diningRoom','kitchen','garage','garageSize','workshop']);
@@ -10880,7 +10881,7 @@ function hq640SpecGroups(p){
   stories:[[/\b(?:one|single)[ -]stor(?:y|ey)\b|\b1\s*stor(?:y|ey)\b|\bone.level (?:home|house)\b/i,'1 story'],[/\b(?:two|2)[ -]stor(?:y|ey|ies)\b/i,'2 stories'],[/\b(?:all bedrooms downstairs|main.level primary (?:bedroom|suite))\b/i,'Primary bedroom on main level']],
   floorplan:[[/\bopen (?:main )?(?:living|floor plan|concept|plan)\b|\bliving\/dining combination\b/i,'Open living / dining'],[/\bdefined adjacent space\b|\bseparate kitchen\b/i,'Separate kitchen'],[/\bbreakfast (?:counter|bar)\b/i,'Breakfast counter'],[/\bmultiple living areas\b/i,'Multiple living areas']],
   livingRoom:[[/\bvaulted ceiling/i,'Vaulted ceiling'],[/\bmasonry fireplace\b/i,'Masonry fireplace'],[/\b(?:wood.burning )?fireplace\b/i,'Fireplace'],[/\blarge windows\b/i,'Large windows'],[/\bopen to kitchen and dining\b/i,'Open to kitchen and dining']],
-  primaryBath:[[/\b(?:separate (?:hammered )?copper (?:soaking )?tub and steam shower|copper soaking tub and steam shower)\b/i,'Copper soaking tub & steam shower'],[/\bseparate (?:tub and shower|shower and tub)\b/i,'Separate tub & shower'],[/\b(?:pair of sinks|dual sinks|double vanity|two sinks)\b/i,'Dual sinks'],[/\bglass shower\b|\bshower stall\b/i,'Glass / separate shower']],
+  primaryBath:[[/\b(?:separate (?:hammered )?copper (?:soaking )?tub and steam shower|copper soaking tub and steam shower)\b/i,'Copper soaking tub & steam shower'],[/\bseparate (?:tub and shower|shower and tub)\b/i,'Separate tub & shower'],[/\b(?:pair of sinks|dual sinks|double vanity|two sinks)\b/i,'Dual sinks'],[/\bglass shower\b/i,'Glass shower'],[/\bshower stall\b/i,'Shower stall']],
   primaryCloset:[[/\bwalk.in(?:.style)? (?:closet|space)\b/i,'Walk-in-style closet'],[/\bcedar closet\b/i,'Cedar closet'],[/\bcloset.*\bshelving\b|\bshelving.*\bcloset\b/i,'Closet shelving']],
   closet:[[/\bwalk.in(?:.style)? (?:closet|space)\b/i,'Walk-in-style closet'],[/\bcedar closet\b/i,'Cedar closet']],
   kitchen:[[/\bL.shaped\b/i,'L-shaped layout'],[/\bisland or bar\b/i,'Island / breakfast bar'],[/\bkitchen island\b|\bwith an island\b/i,'Island'],[/\bbreakfast (?:bar|counter)\b/i,'Breakfast bar'],[/\b(?:granite|quartz|solid surface|solid) (?:countertops?|counters)\b/i,'MATCH'],[/\btwo.tone cabinets\b/i,'Two-tone cabinets'],[/\bwood.toned cabinetry\b/i,'Wood-toned cabinetry'],[/\btiled backsplash\b|\btile backsplash\b/i,'Tile backsplash'],[/\bstainless steel appliances\b/i,'Stainless steel appliances'],[/\bbuilt.in oven\b/i,'Built-in oven'],[/\bcooktop\b/i,'Cooktop'],[/\belectric range\b/i,'Electric range']],
@@ -10982,7 +10983,7 @@ function hq640SpecGroups(p){
  }
  // Remove redundant, less-specific variants rather than repeating facts.
  for(const [,items] of groups)for(const [label,values] of items){
-  let v=values.filter(x=>!(x==='Fireplace'&&values.some(y=>/masonry|wood.burning|gas fireplace/i.test(y)))&&!(x==='Front porch'&&values.includes('Large front porch'))&&!(x==='Raised garden beds'&&values.includes('Two raised garden beds'))&&!(x==='Fully fenced'&&values.includes('Fully fenced & cross-fenced'))&&!(x==='Island'&&values.includes('Island / breakfast bar'))&&!(x==='Separate tub & shower'&&values.some(y=>/copper soaking tub/i.test(y))));
+  let v=values.filter(x=>!(x==='Fireplace'&&values.some(y=>/masonry|wood.burning|gas fireplace/i.test(y)))&&!(x==='Front porch'&&values.includes('Large front porch'))&&!(x==='Raised garden beds'&&values.includes('Two raised garden beds'))&&!(x==='Fully fenced'&&values.includes('Fully fenced & cross-fenced'))&&!(x==='Island'&&values.includes('Island / breakfast bar'))&&!(x==='Separate tub & shower'&&values.some(y=>/copper soaking tub/i.test(y)))&&!(x==='Metal'&&values.includes('Metal roof'))&&!(x==='Composition'&&values.includes('Composition roof'))&&!(x==='Shower stall'&&values.includes('Glass shower')));
   items.set(label,v);
  }
  // Use a consistent topic order, including only recognized and supported facts.
