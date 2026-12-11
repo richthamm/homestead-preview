@@ -10298,9 +10298,9 @@ async function hq644CaptureProperty(cap,row,overlay,progress,photoBar){
 /* A checkpoint's own saved report history establishes which coverage is new.
    Never use old coverage to satisfy explicit all-photo reassessment. */
 async function hq647Checkpoint(item,x,run,catalogHash){
- if(!x||hqIsArchived(x.p))return 'changed';
+ if(!x||hqIsArchived(x.p)||run.catalogHash!==catalogHash)return 'changed';
  const p=x.p,wanted=hq647Rows(x,run.all,run.retryExhausted);
- if(!item)return !run.all&&!wanted.length?'imported':'pending';
+ if(!item){if(!run.all&&!wanted.length)return 'imported';return (run.pdfParts||[]).some(part=>part.rows.some(r=>r.id===p.id))?'damaged':'pending'}
  const row=item.row;
  if(!row||row.id!==p.id||row.store!==(x.kind==='Regular HQ'?'regular':'dream')||row.address!==p.address||row.city!==String(p.city||'')||run.catalogHash!==catalogHash)return 'changed';
  const current=hq630Reports(p),baseline=hq630Reports(row.property||{}),known=new Set(baseline.map(r=>r.reportId));
@@ -10316,7 +10316,9 @@ async function hq647Checkpoint(item,x,run,catalogHash){
  }
  if(!run.all&&!run.retryExhausted&&!wanted.length&&historyOK&&requested.size&&[...requested].every(url=>hq647Coverage(p,[{url}]).pending.length===0))return 'imported';
  if(!await hq643Matches(row,{...x,photos:wanted}))return 'changed';
- return item.pdf?.size===item.size&&item.size>0?'saved':'damaged';
+ if(!item.pdf||item.pdf.size!==item.size||item.size<8)return 'damaged';
+ if(typeof item.crc==='number'&&await hq643CRC(new Uint8Array(await item.pdf.arrayBuffer()))!==item.crc)return 'damaged';
+ return 'saved';
 }
 
 async function hq644OpenExport(scope='all'){
@@ -10355,7 +10357,7 @@ async function hq644OpenExport(scope='all'){
   const capture=hq629Button(actions,'Generate PDFs',()=>start(false)),pilot=hq629Button(actions,'Test one selected property',()=>start(true));capture.classList.add('primary');
   const packages=hq629Button(actions,'Prepare ZIP downloads',()=>prepare()),choose=hq629Button(actions,'Choose output folder',async()=>{try{folder=await window.showDirectoryPicker({mode:'readwrite'});status.textContent='Output folder: '+folder.name;paint()}catch(e){if(e.name!=='AbortError')status.textContent=e.message}});choose.hidden=typeof window.showDirectoryPicker!=='function';
   const recoverInput=hq629Node('input');recoverInput.type='file';recoverInput.accept='.zip,application/zip';recoverInput.multiple=true;recoverInput.hidden=true;d.append(recoverInput);const recover=hq629Button(actions,'Recover PDF ZIPs',()=>recoverInput.click());recoverInput.onchange=async()=>{const files=[...recoverInput.files];recoverInput.value='';if(files.length)await recoverPDFs(files)};
-  const reset=hq629Button(actions,'Start new PDF run',async()=>{if(!run||!confirm('Clear this local PDF run? Keep your downloaded files before clearing. No GVR research status changes.'))return;busy=true;paint();try{await hq643Lock(key,async()=>{for(const id of run.selected)await hq643DBOp(hq644RecordKey(key,run,id),'delete');await hq643DBOp(key,'delete')});run=null;records.clear();stale.clear();damaged.clear();imported.clear();remaining.clear();retryExhausted=false;retry.checked=false;all.checked=false;for(const x of inventory)controls.get(x.p.id).input.checked=hq630PendingPhotos(x.p,x.raw).length>0;downloads.replaceChildren();status.textContent='New run ready.'}catch(e){status.textContent=e.message}finally{busy=false;paint()}});
+  const reset=hq629Button(actions,'Start new PDF run',async()=>{if(!run||!confirm('Clear this local PDF run? Keep your downloaded files before clearing. No GVR research status changes.'))return;busy=true;paint();try{await hq643Lock(key,async()=>{for(const id of run.selected)await hq643DBOp(hq644RecordKey(key,run,id),'delete');for(const k of run.priorPdfKeys||[])if(typeof k==='string'&&k.startsWith(key+'|'+run.id+'|')&&k.includes('|prior|'))await hq643DBOp(k,'delete');await hq643DBOp(key,'delete')});run=null;records.clear();stale.clear();damaged.clear();imported.clear();remaining.clear();retryExhausted=false;retry.checked=false;all.checked=false;for(const x of inventory)controls.get(x.p.id).input.checked=hq630PendingPhotos(x.p,x.raw).length>0;downloads.replaceChildren();status.textContent='New run ready.'}catch(e){status.textContent=e.message}finally{busy=false;paint()}});
   const legacy=hq629Button(actions,'Legacy ZIP recovery',()=>{if(!busy){d.close();hq643OpenLegacyExport(scope)}}),close=hq629Button(actions,'Close',()=>{if(!busy)d.close()});const downloads=hq629Node('div');downloads.className='actionline';d.append(downloads);
   function paint(){
    for(const original of inventory){const x=byId.get(original.p.id)||original,c=controls.get(x.p.id),cov=hq647Coverage(x.p,x.raw),n=cov.pending.length,u=cov.exhausted.length;
@@ -10386,9 +10388,9 @@ async function hq644OpenExport(scope='all'){
       const photos=rowsFor(x,run.all);if(!photos.length){imported.add(id);remaining.delete(id);paintProgress(0);continue}
       const prior=await hq643DBOp(hq644RecordKey(key,run,id),'get');
       if(prior&&!remaining.has(id)){stale.set(id,x.p.address);paintProgress(0);continue}
-      if(prior){const archiveKey=hq644RecordKey(key,run,id)+'|prior|'+prior.row.reportId,archived=await hq643DBOp(archiveKey,'get');if(!archived)await hq643DBOp(archiveKey,'put',prior);else if(!sameResearchValue(archived.row,prior.row)||archived.size!==prior.size)throw Error('Prior PDF archive conflicts: '+x.p.address);}
+      if(prior){const archiveKey=hq644RecordKey(key,run,id)+'|prior|'+prior.row.reportId,archived=await hq643DBOp(archiveKey,'get');if(!archived)await hq643DBOp(archiveKey,'put',prior);else if(!sameResearchValue(archived.row,prior.row)||archived.size!==prior.size)throw Error('Prior PDF archive conflicts: '+x.p.address);if(!(run.priorPdfKeys||[]).includes(archiveKey)){run={...run,priorPdfKeys:[...(run.priorPdfKeys||[]),archiveKey]};await hq643DBOp(key,'put',run)}}
       const row=hq644Row(x.p,x,photos.map(ph=>({url:ph.url,caption:ph.caption||'Listing photograph',status:'pending'})),hq644Filename(x.p));row.expectedEvidenceHash=await hq527Hash(hq630EvidenceSnapshot(x.p));
-      paintProgress(run.selected.indexOf(id)+1);const pdf=await hq644CaptureProperty(cap,row,overlay,progress,photoBar);cap.verify();await hq643DBOp(hq644RecordKey(key,run,id),'put',{row,pdf,size:pdf.size});records.set(id,{row,size:pdf.size});remaining.delete(id);paintProgress(run.selected.indexOf(id)+1);hq528Stage(job,'Saved '+records.size+' / '+run.selected.length+' PDFs',records.size,run.selected.length);await hq644Wait(80);
+      paintProgress(run.selected.indexOf(id)+1);const pdf=await hq644CaptureProperty(cap,row,overlay,progress,photoBar);cap.verify();const crc=await hq643CRC(new Uint8Array(await pdf.arrayBuffer()));await hq643DBOp(hq644RecordKey(key,run,id),'put',{row,pdf,size:pdf.size,crc});records.set(id,{row,size:pdf.size});remaining.delete(id);paintProgress(run.selected.indexOf(id)+1);hq528Stage(job,'Saved '+records.size+' / '+run.selected.length+' PDFs',records.size,run.selected.length);await hq644Wait(80);
      }
     });status.textContent=(stopped?'Stopped safely. ':'Capture ended. ')+runSummary()+'. Prepare ZIP downloads for PDFs awaiting research.';
    }catch(e){status.textContent='PDF capture stopped: '+e.message+'. Completed property PDFs remain saved.';if(job)hq528Error(job,e)}
@@ -10402,7 +10404,7 @@ async function hq644OpenExport(scope='all'){
     hq630Guard();const current=await hq643DBOp(key,'get');if((current?.id||null)!==(run?.id||null))throw Error('Another session changed this run. Reopen export.');if(current)run=current;
     const fresh=new Map((await hq541ReadInventory()).filter(x=>!hqIsArchived(x.p)&&(scope!=='nd'||hq635NDMatches(x))).map(x=>[x.p.id,x]));
     let stamp=run?.exportedAt,mode=run?.all??all.checked,retryMode=run?.retryExhausted??retryExhausted,originalSelection=run?.selected||null,maxPart=0;
-    const candidates=new Map(),recovered=new Map(),skipped=[];
+    const candidates=new Map(),recovered=new Map(),skipped=[],superseded=[];
     for(const file of files){
      status.textContent='Verifying '+file.name+'…';const {manifest:m,pdfs}=await hq643ReadZIP(file,true);
      if(m.catalogHash!==catalogHash||await hq527Hash(m.assessmentConfiguration)!==catalogHash)throw Error('Assessment catalog changed; preserve these ZIPs for reconciliation.');
@@ -10410,23 +10412,34 @@ async function hq644OpenExport(scope='all'){
      if(m.captureRun){const s=m.captureRun;if(s.scope!==scope||!Array.isArray(s.selected)||!s.selected.length||s.selected.some(id=>!hqStorageId(id))||new Set(s.selected).size!==s.selected.length||typeof s.all!=='boolean'||(s.retryExhausted!==undefined&&typeof s.retryExhausted!=='boolean'))throw Error('Invalid or different assignment scope in '+file.name);
       if(originalSelection&&(!sameResearchValue(originalSelection,s.selected)||mode!==s.all||retryMode!==!!s.retryExhausted))throw Error('ZIP assignment does not match the current PDF run.');originalSelection=s.selected;mode=s.all;retryMode=!!s.retryExhausted;}
      maxPart=Math.max(maxPart,m.part);
-     for(const row of m.properties){const pdf=pdfs.get(row.pdfFile),prior=candidates.get(row.id);
-      if(prior&&(!sameResearchValue(prior.row,row)||prior.crc!==pdf.crc))throw Error('Conflicting PDF variants for '+row.address+'. Select only the desired exact variant.');
-      if(!prior)candidates.set(row.id,{row,pdf:pdf.blob,size:pdf.blob.size,crc:pdf.crc,recoveredPart:m.part});
+     for(const row of m.properties){const pdf=pdfs.get(row.pdfFile),variants=candidates.get(row.id)||[],prior=variants.find(v=>v.row.reportId===row.reportId);
+      if(prior&&(!sameResearchValue(prior.row,row)||prior.crc!==pdf.crc))throw Error('Conflicting content for the same report ID: '+row.address);
+      if(!prior)variants.push({row,pdf:pdf.blob,size:pdf.blob.size,crc:pdf.crc,recoveredPart:m.part});candidates.set(row.id,variants);
      }
     }
-    for(const [id,item] of candidates){const row=item.row,x=fresh.get(id);if(!x||(originalSelection&&!originalSelection.includes(id))||await hq527Hash(hq630EvidenceSnapshot(row.property))!==row.expectedEvidenceHash){skipped.push(row.address);continue}
-     const state=await hq647Checkpoint(item,x,{catalogHash,all:mode,retryExhausted:retryMode},catalogHash);
-     if(!['saved','imported','remaining'].includes(state)||(state==='saved'&&!sameResearchValue(row.photos.map(ph=>ph.url),rowsFor(x,mode,retryMode).map(ph=>ph.url)))){skipped.push(row.address);continue}recovered.set(id,item)}
-    if(!recovered.size)throw Error('No compatible PDFs recovered. Changed/already imported records remain untouched. '+[...new Set(skipped)].join('; '));
+    for(const [id,variants] of candidates){
+     const x=fresh.get(id),sorted=[...variants].sort((a,b)=>b.row.baseRevision-a.row.baseRevision);
+     if(!x||(originalSelection&&!originalSelection.includes(id))){skipped.push(sorted[0].row.address);continue}
+     const choices=[];
+     for(const item of sorted){const row=item.row;if(await hq527Hash(hq630EvidenceSnapshot(row.property))!==row.expectedEvidenceHash)throw Error('Original checkpoint evidence guard differs: '+row.address);
+      const state=await hq647Checkpoint(item,x,{catalogHash,all:mode,retryExhausted:retryMode},catalogHash);
+      if(state==='saved'&&!sameResearchValue(row.photos.map(ph=>ph.url),rowsFor(x,mode,retryMode).map(ph=>ph.url)))throw Error('Photo order differs: '+row.address);
+      choices.push({item,state});
+     }
+     const top=choices[0];
+     if(choices.length>1&&choices.slice(1).some(c=>!['remaining','imported'].includes(c.state)||c.item.row.baseRevision>=top.item.row.baseRevision))throw Error('Unresolved conflicting PDF variants: '+top.item.row.address+'. Keep original ZIPs and reconcile.');
+     if(!['saved','imported','remaining'].includes(top.state)){skipped.push(top.item.row.address);continue}
+     recovered.set(id,top.item);for(const c of choices.slice(1))superseded.push(c.item);
+    }
+    if(!recovered.size)throw Error('No compatible PDFs recovered. Changed records remain untouched. '+[...new Set(skipped)].join('; '));
     // Old v6.0.44 manifests lack the original full assignment; explicitly use current selection plus recovered IDs.
     const selected=originalSelection||[...new Set([...chosen,...recovered.keys()])];
-    if(!confirm('Recover '+recovered.size+' compatible PDF checkpoints and resume a '+selected.length+'-property assignment? '+(originalSelection?'Original assignment selection retained.':'Older ZIPs lack the full original selection; use currently checked properties plus recovered properties.')+(skipped.length?' '+new Set(skipped).size+' changed or already-imported properties not recovered.':'')+' Keep all original ZIPs. No cloud changes.'))return;
+    if(!confirm('Recover '+recovered.size+' compatible PDF checkpoints and resume a '+selected.length+'-property assignment? '+(originalSelection?'Original assignment selection retained.':'Older ZIPs lack the full original selection; use currently checked properties plus recovered properties.')+(skipped.length?' '+new Set(skipped).size+' changed properties not recovered.':'')+(superseded.length?' '+superseded.length+' superseded checkpoints retained in original ZIPs.':'')+' Keep all original ZIPs. No cloud changes.'))return;
     const nextRun=run||{version:1,id:crypto.randomUUID(),catalogHash,exportedAt:stamp,selected:[...selected],all:mode,retryExhausted:retryMode};
     // Preflight all existing local checkpoints before replacing any. Only exact PDF/report duplicates can be marked recovered.
     for(const [id,item] of recovered){const old=await hq643DBOp(hq644RecordKey(key,nextRun,id),'get');if(old&&(!sameResearchValue(old.row,item.row)||old.size!==item.size||!old.pdf||await hq643CRC(new Uint8Array(await old.pdf.arrayBuffer()))!==item.crc))throw Error('Local checkpoint conflicts with recovered ZIP for '+item.row.address+'. No replacement authorized.')}
     run={...nextRun,nextPdfPart:Math.max(nextRun.nextPdfPart||1,maxPart+1)};await hq643DBOp(key,'put',run);all.checked=run.all;retry.checked=retryExhausted=!!run.retryExhausted;
-    for(const [id,{row,pdf,size,recoveredPart}] of recovered){await hq643DBOp(hq644RecordKey(key,run,id),'put',{row,pdf,size,recoveredPart});status.textContent='Recovered '+row.address;}
+    for(const [id,{row,pdf,size,crc,recoveredPart}] of recovered){await hq643DBOp(hq644RecordKey(key,run,id),'put',{row,pdf,size,crc,recoveredPart});status.textContent='Recovered '+row.address;}
     for(const [id,v] of controls)v.input.checked=run.selected.includes(id);
     for(const [id,x] of fresh)byId.set(id,x);await scan(fresh);downloads.replaceChildren();status.textContent=recovered.size+' compatible checkpoints recovered · '+runSummary()+'. '+(skipped.length?'Skipped changed records: '+[...new Set(skipped)].join('; ')+'. ':'')+'Resume PDF generation or prepare new ZIPs. Keep original packages.';
    })}catch(e){status.textContent='PDF recovery stopped: '+e.message+' Existing checkpoints retained.';try{await scan()}catch{}}finally{busy=false;paint()}
@@ -10456,7 +10469,7 @@ async function hq644OpenExport(scope='all'){
      const build=async(items,part)=>{
       if(await hq527Hash(hq630Catalog())!==run.catalogHash)throw Error('Assessment changed; re-open export.');
       const now=new Map((await hq541ReadInventory()).filter(x=>!hqIsArchived(x.p)&&(scope!=='nd'||hq635NDMatches(x))).map(x=>[x.p.id,x])),entries=[];
-      for(const x of items){const n=now.get(x.row.id);if(!n||!await hq643Matches(x.row,{...n,photos:rowsFor(n,run.all)}))throw Error('Property changed: '+x.row.address);const saved=await hq643DBOp(hq644RecordKey(key,run,x.row.id),'get');if(!saved||saved.size!==x.size||saved.pdf?.size!==x.size||saved.row.reportId!==x.row.reportId||!sameResearchValue(saved.row,x.row))throw Error('Local PDF checkpoint changed: '+x.row.address);entries.push({name:x.row.pdfFile,bytes:new Uint8Array(await saved.pdf.arrayBuffer())})}
+      for(const x of items){const n=now.get(x.row.id);if(!n||!await hq643Matches(x.row,{...n,photos:rowsFor(n,run.all)}))throw Error('Property changed: '+x.row.address);const saved=await hq643DBOp(hq644RecordKey(key,run,x.row.id),'get');if(!saved||saved.size!==x.size||saved.pdf?.size!==x.size||saved.row.reportId!==x.row.reportId||!sameResearchValue(saved.row,x.row))throw Error('Local PDF checkpoint changed: '+x.row.address);const bytes=new Uint8Array(await saved.pdf.arrayBuffer());if(typeof saved.crc==='number'&&await hq643CRC(bytes)!==saved.crc)throw Error('Local PDF checksum failed: '+x.row.address);entries.push({name:x.row.pdfFile,bytes})}
       entries.push({name:'gallery_research_manifest.json',bytes:enc.encode(JSON.stringify(manifestFor(items,part),null,2))});return hq643ZIP(entries)
      };
      const runOutput=async fn=>{if(busy)return;busy=true;paint();try{await hq643Lock(key,async()=>{const latest=await hq643DBOp(key,'get');if(latest?.id!==run.id||!sameResearchValue(latest.pdfParts,run.pdfParts))throw Error('Local packaging plan changed. Prepare ZIPs again.');await fn()})}catch(e){status.textContent='Download stopped: '+e.message+'. Saved PDFs retained.'}finally{busy=false;paint()}};
