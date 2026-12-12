@@ -6574,7 +6574,7 @@ function hqMakeResearchRequest(onlyPending){
  const candidates=onlyPending?hqPendingDreamProperties():shared.filter(p=>['Active','Sold Archive','Manual Archive'].includes(p.decision||'Active'));
  const items=candidates.map(p=>({id:p.id,address:p.address,city:p.city,url:p.url||'',dreamBigOrigin:!!p.dreamBigOrigin,requiresInitialDeepResearch:!!p.dreamBigPendingResearch,lastChecked:p.researchLastChecked||null,currentStatus:listingStatus(p),currentPrice:p.price??null,listedOn:listedOn(p)||null,existingHOA:p.hoaInfo||null}));
  if(!items.length){alert('No properties in this research scope.');return}
- downloadResearchJSON({format:'homestead-research-request-v1',scope:onlyPending?'pending-dream-big-only':'full-hq-watchlist',requestedAt:new Date().toISOString(),instructions:'Research EVERY property in this request to the best of available verifiable evidence. Use current Progressive AutoGrading protocol within authorized scope; never change personal grades. Cover photos, listing details, rental evidence, travel distances/times and GIS parcel boundary research. Preserve manual assessments, chosen photos, personal rankings, notes and decisions. Do not invent evidence or personal grades. Keep private source URLs and dates in research metadata; report meaningful property-specific hazards only. Verify status, price, listing date, HOA and restrictions. Confirmed sold or back-on-market events need listingStatus, listingVerifiedAt and listingStatusSource. For each travelTimes destination include minutes, miles, source and verifiedAt; GIS is not a legal survey. Return a homestead-research-v1 import for EVERY requested property, even when no additional facts were found, and retain matching IDs. Research completion means the best feasible investigation was performed, NOT that all fields are known. Pending DREAM BIG records will be cleared from queue after a successful import for those IDs.',properties:items},'homestead_'+(onlyPending?'dream_big_pending':'all_properties')+'_research_request_'+new Date().toISOString().slice(0,10)+'.json');
+ downloadResearchJSON({format:'homestead-research-request-v1',scope:onlyPending?'pending-dream-big-only':'full-hq-watchlist',requestedAt:new Date().toISOString(),instructions:'Investigate only the explicitly assigned existing-property research scope. Use current Progressive AutoGrading protocol within authorized scope; never change personal grades. Consult 09_ND_DISCOVERY_AND_SCREENING.md for ND instead of this legacy request. Preserve manual assessments, chosen photos, personal rankings, notes and decisions. Do not invent evidence or personal grades. Keep private source URLs and dates in research metadata; report meaningful property-specific hazards only. Verify status, price, listing date, HOA and restrictions. Confirmed sold or back-on-market events need listingStatus, listingVerifiedAt and listingStatusSource. For each travelTimes destination include minutes, miles, source and verifiedAt; GIS is not a legal survey. Return a homestead-research-v1 import for EVERY requested property, even when no additional facts were found, and retain matching IDs. Research completion means the best feasible investigation was performed, NOT that all fields are known. Pending DREAM BIG records will be cleared from queue after a successful import for those IDs.',properties:items},'homestead_'+(onlyPending?'dream_big_pending':'all_properties')+'_research_request_'+new Date().toISOString().slice(0,10)+'.json');
  alert('Research request downloaded for '+items.length+' properties. Send the JSON to Brok or Val for research, then import the completed research JSON. Generating a request does not complete the research.');
 }
 $('hqPendingDreamRefresh').onclick=()=>hqMakeResearchRequest(true);
@@ -7759,6 +7759,8 @@ function hq63Identity(p,all,store,mode){
  return match[0].p;
 }
 function hq63Guard(old,p){
+ if(Object.hasOwn(p,'price')&&(!Number.isFinite(p.price)||p.price<=0))throw Error('Invalid asking price: '+p.address);
+ if(Object.hasOwn(p,'url')&&!/^https:\/\//i.test(p.url))throw Error('Replacement listing URL must be HTTPS: '+p.address);
  if(p.listingVerifiedAt&&old.listingVerifiedAt&&String(p.listingVerifiedAt).slice(0,10)<String(old.listingVerifiedAt).slice(0,10))throw Error('Older listing evidence: '+p.address);
  const priceChanged=Object.hasOwn(p,'price')&&p.price!==old.price,statusChanged=Object.hasOwn(p,'listingStatus')&&!hq63SameStatus(p.listingStatus,old.listingStatus||old.status||'Unverified');
  if(priceChanged||statusChanged||Object.hasOwn(p,'url')){
@@ -7793,6 +7795,7 @@ async function hq63Plan(data,main,dream,now){
    if(isNew){
     if(old){rows.push({store,id:old.id,address:old.address,old,property:old,changes:[],kind:'already present'});continue}
     hq63DiscoveryCheck(p,hqReadTerritory(main));
+    if(p.listingHistory?.some(e=>!e||!String(e.type||'').trim()||!/^https:\/\//i.test(e.source||'')||!(isoDay(e.observedAt)||isoDay(e.date))))throw Error('Discovery history needs type, source and date: '+p.address);
     const seed=store==='regular'?{id:p.id,address:p.address.trim(),city:p.city.trim(),groups:['Watchlist','New discovery'],decision:'Active',status:'Unverified',features:[],gradeEvidence:[],details:{}}:{id:p.id,address:p.address.trim(),city:p.city.trim(),features:[],details:{},dreamAddedAt:now};
     const result=mergeResearch(seed,p,now),created={...result.property,researchLastChecked:now,researchSource:'Unified ND import'};
     for(const k of extras)if(Object.hasOwn(p,k)){if(typeof p[k]!=='string'||p[k].length>50000)throw Error('Invalid discovery metadata '+k+': '+p.address);created[k]=p[k]}
@@ -7832,11 +7835,11 @@ async function hq63Plan(data,main,dream,now){
  }
  return {rows,changed,encoded,galleryItems};
 }
-function hq63Ready(){if(!ready||!dreamLoaded||me?.uid!==OWNER||saveBusy||dirtyShared||dirtyMine||ratingsBusy||ratingsDirty||dreamBusy||hqRouteBusy||couchSavePending||hq530DreamJobs.size||hq530PartnerJob)throw Error('Owner access and completed cloud saves in both collections required.')}
+function hq63Ready(){const panel=$('researchImportPanel');if(panel&&!panel.classList.contains('hidden')&&panel.querySelector('#confirmResearchImport,#hq5261ConfirmSweep'))throw Error('Finish or cancel the previous import preview first.');if(!ready||!dreamLoaded||me?.uid!==OWNER||saveBusy||dirtyShared||dirtyMine||ratingsBusy||ratingsDirty||dreamBusy||hqRouteBusy||couchSavePending||hq530DreamJobs.size||hq530PartnerJob)throw Error('Owner access and completed cloud saves in both collections required.')}
 function hq63Show(textValue,html=''){const panel=$('researchImportPanel');panel.classList.remove('hidden');panel.innerHTML='<strong>'+esc(textValue)+'</strong>'+html;return panel}
 async function hq63Import(data){
  if(hq542Busy(hq542GalleryLocks))return;hq63Ready();
- const op=hq528Begin('Unified research import','Validating both property stores');const uid=me.uid,now=new Date().toISOString();dreamBusy=true;
+ const op=hq528Begin('Unified research import','Validating both property stores');const uid=me.uid,now=new Date().toISOString();let committed=false;dreamBusy=true;
  try{
   const [main,dream]=await hq5261ReadSweepStores(),plan=await hq63Plan(data,main,dream,now);
   const galleries=[];let skipped=0;
@@ -7852,10 +7855,11 @@ async function hq63Import(data){
   if(!plan.changed.length&&!add){hq63Show('No new changes to save.','<p class="small">'+skipped+' failed or uncertain image URLs skipped. Existing records preserved.</p>');return}
   const counts=['regular','dream'].map(store=>{const a=plan.changed.filter(r=>r.store===store);return (store==='regular'?'Regular HQ':'DREAM BIG')+': '+a.filter(r=>r.kind==='new').length+' new, '+a.filter(r=>r.kind!=='new').length+' updated'});
   const detail=plan.changed.map(r=>(r.store==='regular'?'Regular':'DREAM BIG')+' · '+r.address+' — '+(r.old&&r.old.price!==r.property.price?money(r.old.price)+' → '+money(r.property.price)+'; ':'')+(r.old&&!hq63SameStatus(r.old.listingStatus,r.property.listingStatus)?String(r.old.listingStatus||'Unverified')+' → '+String(r.property.listingStatus||'Unverified')+'; ':'')+r.changes.join(', ')+(r.property.ndRentalOpportunity?' · rental possibility: '+r.property.ndRentalOpportunity:'')).join('\n');
+  const gradeCount=plan.changed.reduce((n,r)=>n+Object.entries(r.property.autoGrades||{}).filter(([k,v])=>!sameResearchValue(r.old?.autoGrades?.[k],v)).length,0);
   const risk=plan.changed.filter(r=>r.changes.includes('purchaseRisks')).map(r=>r.address+'\n'+hq637RiskPreview(hq637Active(r.property))).join('\n');
   const bytes=plan.changed.reduce((n,r)=>n+hqStorageBytes(encodeSharedForFirestore([r.property])[0]),0)+gchanges.reduce((n,g)=>n+hqStorageBytes(g.merged),0);
   if(plan.changed.length+gchanges.length+2>350||bytes>6000000)throw Error('Unified transaction exceeds safe size; split into smaller authorized batches. No writes.');
-  if(!await hq545Confirm(op,counts.join('\n')+'\n'+add+' verified gallery additions; '+skipped+' failed/uncertain skipped.\n\n'+detail+(risk?'\n\n'+risk:'')+'\n\nOne atomic import into shared HQ (Preview uses the same data). Manual grades/ranks and selected photos remain protected. Confirm to save.'))return;
+  if(!await hq545Confirm(op,counts.join('\n')+'\n'+gradeCount+' independent grades; '+add+' verified gallery additions; '+skipped+' failed/uncertain skipped.\n\n'+detail+(risk?'\n\n'+risk:'')+'\n\nOne atomic import into shared HQ (Preview uses the same data). Manual grades/ranks and selected photos remain protected. Confirm to save.'))return;
   if(me?.uid!==uid||!ready||saveBusy||dirtyShared||dirtyMine||ratingsBusy||ratingsDirty||hq530DreamJobs.size||hq530PartnerJob)throw Error('Session or pending changes changed after preview.');
   hq528Stage(op,'Revalidating and committing unified transaction');
   await runTransaction(db,async tx=>{
@@ -7868,13 +7872,14 @@ async function hq63Import(data){
    for(const store of ['regular','dream'])if(fresh.changed.some(r=>r.store===store))tx.update(store==='regular'?sharedRef:dreamRef,{properties:fresh.encoded[store],updatedAt:now});
    for(let i=0;i<gchanges.length;i++){const g=gchanges[i],snap=snaps[i];tx.set(hqGalleryRef(g.id),{...(snap.exists()?snap.data():{}),propertyId:g.id,photos:g.merged,updatedAt:now,schemaVersion:1})}
   });
+  committed=true;
   for(const r of plan.changed)if(r.old)hq541Record(r.property,r.store==='regular'?'Regular HQ':'DREAM BIG',hq541PropertyChanges(r.old,r.property));
   for(const g of gchanges){hqGalleryCache.set(g.id,g.merged);hq541Record(g,g.store==='regular'?'Regular HQ':'DREAM BIG',[{field:'gallery',before:g.old.length,after:g.merged.length}])}
   const moves=plan.changed.filter(r=>r.changes.some(c=>c==='Archived: confirmed sold'||c==='Restored: back on market'));
-  hq63Show('✓ Unified research import saved to Firebase.','<p class="small">'+esc(counts.join(' · '))+' · '+add+' new photos · '+skipped+' skipped.</p>'+(moves.length?'<div class="hq-archive-notice">'+moves.map(r=>'<p class="small">'+esc(r.changes.includes('Archived: confirmed sold')?'Archived: '+r.address:'Restored: '+r.address)+'</p>').join('')+'<button class="btn" id="hq63Archive">View Property Archive</button></div>':''));
+  hq63Show('✓ Unified research import saved to Firebase.','<p class="small">'+esc(counts.join(' · '))+' · '+gradeCount+' independent grades · '+add+' new photos · '+skipped+' skipped.</p>'+(moves.length?'<div class="hq-archive-notice">'+moves.map(r=>'<p class="small">'+esc(r.changes.includes('Archived: confirmed sold')?'Archived: '+r.address:'Restored: '+r.address)+'</p>').join('')+'<button class="btn" id="hq63Archive">View Property Archive</button></div>':''));
   if(moves.length)$('hq63Archive').onclick=()=>{$('decisionfilter').value='archive';switchView('properties');render()};
   hq528Stage(op,'Complete · atomic transaction acknowledged');render();if(dreamLoaded)renderDreamPreview();
- }catch(e){hq528Error(op,e);hq63Show('Unified import stopped: '+e.message,'<p class="small">The transaction is atomic. If a server response was interrupted, verify current data before retrying.</p>')}finally{dreamBusy=false;hq528End(op)}
+ }catch(e){hq528Error(op,e);hq63Show(committed?'Import committed; result display needs refresh: '+e.message:'Unified import stopped: '+e.message,committed?'<p class="small">The server acknowledged the transaction. Refresh and verify; do not repeat the import just because reporting failed.</p>':'<p class="small">The transaction is atomic. If a server response was interrupted, verify current data before retrying.</p>')}finally{dreamBusy=false;hq528End(op)}
 }
 async function hq63Selected(file){
  try{
@@ -8761,7 +8766,7 @@ async function hqRequestDeepResearch(propertyId=null){
   'Regular and DREAM BIG-origin properties use the same evidence standard, not the same workload. Prioritize consequential issues. Preserve working photos, selected primary photos, credible GIS matches and verified commutes.',
   'Deliver one recoverable master immediately and after each meaningful research tranche. If interrupted, latest delivered master is authoritative. Return cumulative task records, concise findings, sources, dates, unsuccessful attempts and outstanding work.',
   'Remote completion does not require seller, lender, inspection or title verification. After reasonable public-source attempts are exhausted, record unresolved conflicts and exact external questions; use unavailable with dated attempts and preserved conflict evidence when no further remote investigation is justified. Never label a conflict verified.',
-  'Return homestead-hq-brok-deeper-research-master-v1 version 2; exactly one properties entry; include drCheckpoint (hq-dr-checkpoint-v1), matching propertyId, assignmentId, baseRevision, revision=baseRevision+1, status partial or completed, and all task records. Val reviews and converts to homestead-research-v1 with drGalleries and drCheckpoint. No grades or direct imports.',
+  'Return homestead-hq-brok-deeper-research-master-v1 version 2; exactly one properties entry; include drCheckpoint (hq-dr-checkpoint-v1), matching propertyId, assignmentId, baseRevision, revision=baseRevision+1, status partial or completed, and all task records. Val reviews and converts to homestead-research-v1 with drGalleries and drCheckpoint. Independent evidence-supported AutoGrades only, never personal grades. Brok master is not directly importable.',
   'Completion requires every current task addressed as established, verified, unavailable after adequate documented attempts, or not-applicable with reason. Pending, partial or conflicting tasks prevent completion. Never declare completion due to a time limit.'],
   properties:[{propertyId:p.id,order:1,address:p.address,origin:p.dreamBigOrigin?'DREAM BIG':'Worklist',hqSnapshot:snapshot,gallery:gallery.exists()?serializeCommentValue(gallery.data()):null,focusQuestions:[...(p.hqDRReopenReason?[p.hqDRReopenReason]:[]),...comments.map(c=>c.text).filter(Boolean)],researchComments:comments,previouslyKnownConcerns:p.risk?[p.risk]:[],previousCheckpoint:prior,tasks}]};
   // Direct versioned record transaction: avoid virtual array/cache verification ambiguity.
