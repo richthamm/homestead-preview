@@ -7725,6 +7725,7 @@ function hq63Sections(data){
  for(const s of data.sections){
   if(!s||!HQ63_KINDS.has(s.kind)||seen.has(s.kind)||!s.payload||!Array.isArray(s.payload.properties)||!s.payload.properties.length)throw Error('Unknown, duplicate or empty unified section.');
   if(Object.keys(s).some(k=>!['kind','payload'].includes(k)))throw Error('Unexpected unified section fields.');
+  if(['drCheckpoint','drGalleries','drGradeReview'].some(k=>Object.hasOwn(s.payload,k)))throw Error('Specialized DR returns must use DR Import (Val Reviewed), not the routine envelope.');
   seen.add(s.kind);count+=s.payload.properties.length;
  }
  if(count>600)throw Error('Too many section records; split into smaller authorized batches.');
@@ -7887,7 +7888,7 @@ async function hq63Selected(file){
   const data=JSON.parse(await file.text());
   if(data.format===HQ63_FORMAT)return await hq63Import(data);
   if(data.format==='homestead-research-v1'||[hq5261SweepFormat,hq527CorrectionFormat].includes(data.format)){
-   if(data.properties?.some(p=>p.drCheckpoint||p.drGalleries))throw Error('Use DR Import (Val Reviewed) for this specialized return.');
+   if(['drCheckpoint','drGalleries','drGradeReview'].some(k=>Object.hasOwn(data,k))||data.properties?.some(p=>p.drCheckpoint||p.drGalleries||p.drGradeReview))throw Error('Use DR Import (Val Reviewed) for this specialized return.');
    return await $('researchFile').onchange({target:{files:[file]}});
   }
   if(data.format==='homestead-dream-big-research-v1')return await importDreamFile(file);
@@ -8766,7 +8767,7 @@ async function hqRequestDeepResearch(propertyId=null){
   'Regular and DREAM BIG-origin properties use the same evidence standard, not the same workload. Prioritize consequential issues. Preserve working photos, selected primary photos, credible GIS matches and verified commutes.',
   'Deliver one recoverable master immediately and after each meaningful research tranche. If interrupted, latest delivered master is authoritative. Return cumulative task records, concise findings, sources, dates, unsuccessful attempts and outstanding work.',
   'Remote completion does not require seller, lender, inspection or title verification. After reasonable public-source attempts are exhausted, record unresolved conflicts and exact external questions; use unavailable with dated attempts and preserved conflict evidence when no further remote investigation is justified. Never label a conflict verified.',
-  'Return homestead-hq-brok-deeper-research-master-v1 version 2; exactly one properties entry; include drCheckpoint (hq-dr-checkpoint-v1), matching propertyId, assignmentId, baseRevision, revision=baseRevision+1, status partial or completed, and all task records. Val reviews and converts to homestead-research-v1 with drGalleries and drCheckpoint. Independent evidence-supported AutoGrades only, never personal grades. Brok master is not directly importable.',
+  'Return homestead-hq-brok-deeper-research-master-v1 version 2; exactly one properties entry; include drCheckpoint (hq-dr-checkpoint-v1), matching propertyId, assignmentId, baseRevision, revision=baseRevision+1, status partial or completed, and all task records. Val reviews and converts to homestead-research-v1 with drGalleries and drCheckpoint. Independent evidence-supported AutoGrades only, never personal grades. Brok master is not directly importable. Val-reviewed DR uses optional top-level drGradeReview with exact prior grades and active rubric guards, not properties[].autoGrades; see GitHub 10_UNIFIED_RESEARCH_IMPORT.md.',
   'Completion requires every current task addressed as established, verified, unavailable after adequate documented attempts, or not-applicable with reason. Pending, partial or conflicting tasks prevent completion. Never declare completion due to a time limit.'],
   properties:[{propertyId:p.id,order:1,address:p.address,origin:p.dreamBigOrigin?'DREAM BIG':'Worklist',hqSnapshot:snapshot,gallery:gallery.exists()?serializeCommentValue(gallery.data()):null,focusQuestions:[...(p.hqDRReopenReason?[p.hqDRReopenReason]:[]),...comments.map(c=>c.text).filter(Boolean)],researchComments:comments,previouslyKnownConcerns:p.risk?[p.risk]:[],previousCheckpoint:prior,tasks}]};
   // Direct versioned record transaction: avoid virtual array/cache verification ambiguity.
@@ -8825,7 +8826,7 @@ async function hqDRFileSelected(e){const __hq528Operation=hq528Begin("Brok resea
   const payload=JSON.parse(await file.text());
   const items=checkResearchFile(payload);
   if(items.length!==1)throw Error('DR import requires exactly one property.');hq638CheckDRPayload(payload);
-  if(items.some(p=>Object.hasOwn(p,'autoGrades')))throw Error('DR is evidence-only; remove incoming AutoGrades.');
+  if(items.some(p=>Object.hasOwn(p,'autoGrades')))throw Error('DR property-level AutoGrades are not supported. Put independently Val-reviewed grades in the guarded top-level drGradeReview.');
   const existingDR=shared.find(p=>p.id===items[0].id);if(!existingDR||hqProgressStage(existingDR)!=='requested')throw Error('Property must have an outstanding DR request.');
   const checkpoint=hq547ValidateReturn(payload,existingDR),review=hq5410Review(payload);
   const galleries=payload.drGalleries;
@@ -8881,7 +8882,7 @@ async function hqDRFileSelected(e){const __hq528Operation=hq528Begin("Brok resea
      if(!sameResearchValue(current,row.property))hq5410WriteDR(tx,ctx,row.property,timestamp);
      return structuredClone(row.property);
     });
-    // Gallery documents are separate Firestore records. Snapshot before writes;
+    // Gallery documents are separate Firestore records. Preserve saved URLs during additive writes;
     // partial gallery failure is explicitly reported and safe to retry.
     status.textContent='Research saved. Saving gallery URLs…';
     let gallerySaved=0;
