@@ -13246,7 +13246,8 @@ dialog.hq645-filter-dialog::backdrop{background:#000a}
  :is([data-hq-research-import],[data-hq630-gvr-export],[data-hq630-gvr-import],[data-hq635-nd-export],[data-hq635-nd-import],[data-hq-pre-import],[data-hq-post-import]){display:none!important}
  .hq64-page-transfers[hidden]{display:none!important}
  .hq64-page-transfers,.hq-stage-head>.hq-view-actions{display:flex!important;flex-wrap:wrap;align-items:center;justify-content:flex-end!important;gap:6px;min-width:0;margin-left:auto!important}
- #myPropertiesSection>.hq-view-header>.hq64-page-transfers{display:flex!important}
+ #myPropertiesSection>.hq-view-header>.hq64-page-transfers:not([hidden]){display:flex!important}
+ #myPropertiesSection>.hq-view-header>.hq64-page-transfers[hidden]{display:none!important}
  #dreamBigPreview .dream-title-line{flex-wrap:wrap}
  .hq64-page-transfers .btn,.hq-stage-head .hq-view-actions .btn{min-height:32px;font-size:12px;white-space:normal}
  .hq-collection-heading>.hq64-nd-inline{display:none!important}
