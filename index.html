@@ -11409,6 +11409,98 @@ function hq530ReceiveDream(snap){const data=snap.data();data.properties=Array.is
 function hq530ResetSession(){hq646PendingGVR=null;hq631DRCache.clear();hq541Stop=true;hq541Uid='';hq541Health={};hq541Updates=[];hq541Inventory=[];hq541PaintKey='';if($('hq541Updates'))$('hq541Updates').hidden=true;$('hq541Health')?.remove();if(hq530RenderFrame)cancelAnimationFrame(hq530RenderFrame);hq530RenderFrame=0;hq530DeferredMain=null;hq530Nav.regular=hq530Nav.dream=null;hq530NavIntent=null;for(const j of hq530DreamJobs.values())clearTimeout(j.timer);hq530DreamJobs.clear();if(hq530PartnerJob)clearTimeout(hq530PartnerJob.timer);hq530PartnerJob=null;if($('hq530RankNav'))$('hq530RankNav').hidden=true;dreamBusy=false;couchSavePending=0;hqGalleryCache.clear();hqGalleryLoading.clear();hq530GalleryFailed.clear();hq530GalleryBatch=null;hq530GalleryLoaded=false;}
 // Both active rank maps are independent from progression history. Transactions compare the latest
 // rank map for the edited account, preserve the other account and all unrelated manifest fields.
+// v6.4.7: durable independent two-stack ranking. Positive stored ranks remain compatible;
+// anchor metadata records explicit ordering and preserves historical/inactive identities.
+function hq647Positive(n){return Number.isInteger(n)&&n>0}
+function hq647RankLayout(ranks,ids,prior=null){
+ ranks=ranks||{};const active=new Set(ids),raw={...ranks},validPrior=prior&&prior.version===1&&Array.isArray(prior.top)&&Array.isArray(prior.bottom)&&prior.raw&&typeof prior.raw==='object';
+ if(validPrior){
+  for(const [id,n] of Object.entries(prior.raw))if(!active.has(id)&&!Object.hasOwn(raw,id)&&hq647Positive(n))raw[id]=n;
+  const seen=new Set(),keep=id=>!seen.has(id)&&hq647Positive(raw[id])&&raw[id]===prior.raw[id]&&(seen.add(id),true);
+  return {version:1,raw,top:prior.top.filter(keep),bottom:prior.bottom.filter(keep)};
+ }
+ const by=new Map(),dupes=new Set();for(const id of ids){const n=ranks[id];if(hq647Positive(n)){if(by.has(n))dupes.add(n);else by.set(n,id)}}
+ const top=[],bottom=[];let lo=1,hi=ids.length;
+ while(lo<=hi&&by.has(lo)&&!dupes.has(lo))top.push(by.get(lo++));
+ while(hi>=lo&&by.has(hi)&&!dupes.has(hi))bottom.unshift(by.get(hi--));
+ // A fully occupied legacy sequence does not identify a top/bottom seam.
+ if(lo>hi)return {version:1,raw,top:[],bottom:[]};
+ return {version:1,raw,top,bottom};
+}
+function hq647RankProjection(ranks,ids,layout){
+ ranks=ranks||{};const model=hq647RankLayout(ranks,ids,layout),active=new Set(ids),out={...ranks},top=model.top.filter(id=>active.has(id)&&hq647Positive(ranks[id])),bottom=model.bottom.filter(id=>active.has(id)&&hq647Positive(ranks[id])),anchored=new Set([...top,...bottom]),used=new Set(),fixed=[];
+ for(const id of ids){const n=ranks[id];if(!hq647Positive(n)||anchored.has(id))continue;if(n>ids.length||used.has(n))return {valid:false,ranks:out,layout:model,reason:'Legacy rank is duplicated or outside the active list; no automatic reordering.'};used.add(n);fixed.push(id)}
+ let low=1,high=ids.length;
+ for(const id of top){while(used.has(low))low++;if(low>ids.length)return {valid:false,ranks:{...ranks},layout:model};out[id]=low;used.add(low++)}
+ for(const id of bottom.slice().reverse()){while(used.has(high))high--;if(high<1)return {valid:false,ranks:{...ranks},layout:model};out[id]=high;used.add(high--)}
+ return {valid:true,ranks:out,layout:model,top,bottom,fixed};
+}
+function hq647MergeOrder(oldOrder,newOrder,active){
+ const next=newOrder.slice(),newSet=new Set(next),old=oldOrder||[];
+ for(let i=0;i<old.length;i++){const id=old[i];if(active.has(id)||newSet.has(id))continue;const successor=old.slice(i+1).find(x=>newSet.has(x));const at=successor?next.indexOf(successor):next.length;next.splice(at,0,id);newSet.add(id)}
+ return next;
+}
+function hq647FinishRank(ranks,ids,model,values,sides){
+ const active=new Set(ids),ordered=ids.filter(id=>hq647Positive(values[id])).sort((a,b)=>values[a]-values[b]),top=ordered.filter(id=>sides[id]==='top'),bottom=ordered.filter(id=>sides[id]==='bottom');
+ const next={...ranks};for(const id of ids){if(hq647Positive(values[id]))next[id]=values[id];else delete next[id]}
+ let layout={version:1,raw:{...model.raw,...next},top:hq647MergeOrder(model.top,top,active),bottom:hq647MergeOrder(model.bottom,bottom,active)};
+ for(const id of ids)if(!hq647Positive(next[id]))delete layout.raw[id];
+ const projected=hq647RankProjection(next,ids,layout);if(!projected.valid)return null;
+ layout={...layout,raw:{...layout.raw,...projected.ranks}};
+ return {ranks:projected.ranks,layout};
+}
+function hq647RankEdit(ranks,ids,prior,id,command,value){
+ if(!ids.includes(id))return null;
+ let model=hq647RankLayout(ranks,ids,prior),p=hq647RankProjection(ranks,ids,model);
+ if(!p.valid){
+  if(command!=='set'||value!==null||!Object.hasOwn(ranks,id))return null;
+  const next={...ranks};delete next[id];const layout=hq647RankLayout(next,ids,model);return {ranks:next,layout};
+ }
+ const values={...p.ranks},side={};for(const k of p.top)side[k]='top';for(const k of p.bottom)side[k]='bottom';for(const k of p.fixed)side[k]='fixed';
+ const current=hq647Positive(values[id])?values[id]:null,max=ids.length,occupied=new Map(ids.filter(k=>hq647Positive(values[k])).map(k=>[values[k],k]));let target=null,destinationSide=null;
+ if(command==='arrow'){
+  const dir=value;if(dir!==-1&&dir!==1)return null;
+  if(current===null){target=dir<0?1:max;while(target>=1&&target<=max&&occupied.has(target))target+=dir<0?1:-1;destinationSide=dir<0?'top':'bottom'}
+  else{target=current+dir;if(target<1||target>max)return null;if(occupied.has(target))destinationSide=side[occupied.get(target)]||'fixed';else{while(target+dir>=1&&target+dir<=max&&!occupied.has(target+dir))target+=dir;destinationSide=dir<0?'top':'bottom'}}
+ }else if(command==='set'){
+  if(value===null){if(current===null)return null;delete values[id];delete side[id];return hq647FinishRank(ranks,ids,model,values,side)}
+  if(!hq647Positive(value)||value>max||value===current)return null;target=value;
+  destinationSide=occupied.has(target)?side[occupied.get(target)]||'fixed':'fixed';
+  if(!occupied.has(target)){let lo=1,hi=max;while(occupied.has(lo))lo++;while(occupied.has(hi))hi--;if(target===lo&&target!==hi)destinationSide='top';else if(target===hi&&target!==lo)destinationSide='bottom';else if(target===lo&&target===hi)destinationSide=side[id]||'top'}
+ }else return null;
+ if(target<1||target>max)return null;
+ const displaced=occupied.get(target);
+ if(displaced&&displaced!==id){
+  if(current!==null){values[displaced]=current;side[displaced]=side[id]||'fixed'}
+  else{
+   let down=target,up=target;while(down<=max&&occupied.has(down))down++;while(up>=1&&occupied.has(up))up--;
+   if(down>max&&up<1)return null;
+   if(down<=max&&(up<1||down-target<=target-up)){for(let k=down-1;k>=target;k--)values[occupied.get(k)]=k+1}
+   else{for(let k=up+1;k<=target;k++)values[occupied.get(k)]=k-1}
+  }
+ }
+ values[id]=target;side[id]=destinationSide||'fixed';
+ return hq647FinishRank(ranks,ids,model,values,side);
+}
+function hq647PromoteChoice(ranks,ids,prior,id,marked){
+ const p=hq647RankProjection(ranks,ids,prior);if(!p.valid)return null;
+ const values={...p.ranks},side={};for(const k of p.top)side[k]='top';for(const k of p.bottom)side[k]='bottom';for(const k of p.fixed)side[k]='fixed';
+ const selected=[...marked,id],set=new Set(selected),rest=ids.filter(k=>hq647Positive(values[k])&&!set.has(k)).sort((a,b)=>values[a]-values[b]);
+ const order=[...selected,...rest];for(const k of selected)side[k]='top';for(let i=0;i<order.length;i++)if(side[order[i]]==='top')values[order[i]]=i+1;
+ return hq647FinishRank(ranks,ids,p.layout,values,side);
+}
+function hq647ReconcileDreamMembership(before,next){
+ if(!before)return next;const eligible=rows=>(rows||[]).filter(p=>!['Rejected','Sold Archive','Manual Archive'].includes(p.decision)).map(p=>p.id),oldIds=eligible(before.properties),ids=eligible(next.properties),active=new Set(ids);
+ if(oldIds.length===ids.length&&oldIds.every(id=>active.has(id)))return next;
+ const layouts={...(next.rankLayouts||{})},ranks={...(next.ranks||{})},all=new Set([...Object.keys(before.ranks||{}),...Object.keys(ranks)]);
+ for(const uid of all){
+  const old=before.ranks?.[uid]||{},raw={...(ranks[uid]||{})},prior=hq647RankLayout(old,oldIds,before.rankLayouts?.[uid]||layouts[uid]);
+  const model=hq647RankLayout(raw,ids,prior),p=hq647RankProjection(raw,ids,model);
+  if(p.valid){ranks[uid]=p.ranks;layouts[uid]={...model,raw:{...model.raw,...p.ranks}}}
+  else{ranks[uid]=raw;layouts[uid]=model}
+ }
+ return {...next,ranks,rankLayouts:layouts};
+}
 function hq530OrderedRankMap(ranks,ids,id,proposed){const valid=new Set(ids);const order=Object.entries(ranks||{}).filter(([key,n])=>valid.has(key)&&key!==id&&Number.isInteger(n)&&n>0).sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0])).map(([key])=>key);if(proposed!==null&&valid.has(id))order.splice(Math.min(proposed-1,order.length),0,id);return Object.fromEntries(order.map((key,i)=>[key,i+1]));}
 function hq530DreamRank(id,uid){if(!uid)return null;const ids=hq530Cycle?(hq530Cycle.dreamIds??=new Set(dreamState.properties.filter(p=>!hqIsArchived(p)).map(p=>p.id))):null;if(ids?!ids.has(id):!dreamState.properties.some(p=>p.id===id&&!hqIsArchived(p)))return null;const ranks=hq530DreamJobs.get(uid)?.desired||dreamState.ranks?.[uid]||{};const n=ranks[id];return Number.isInteger(n)&&n>0?n:null;}
 function hq645RankArrowMap(ranks,ids,id,dir){
