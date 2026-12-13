@@ -3275,6 +3275,7 @@ function hqStorageData(data,store){
  const allowed=store==='regular'?['updatedAt','migratedFrom','searchTerritoryJson']:['updatedAt','ranks','rankLayouts'];
  if(Object.keys(metadata).some(k=>!allowed.includes(k)))throw Error('Unrecognized '+store+' metadata; migration/write stopped to preserve it.');
  if(store==='dream'&&(!metadata.ranks||typeof metadata.ranks!=='object'||Array.isArray(metadata.ranks)))throw Error('DREAM BIG rank maps missing.');
+ if(store==='dream'&&Object.hasOwn(metadata,'rankLayouts')&&(!metadata.rankLayouts||typeof metadata.rankLayouts!=='object'||Array.isArray(metadata.rankLayouts)))throw Error('Invalid DREAM BIG rank anchor metadata.');
  if(hqStorageBytes(metadata)>500000)throw Error('Store metadata too large.');
  return {properties,metadata};
 }
@@ -3493,9 +3494,12 @@ async function hqSetCouchRating(pid,key,value){
  });status('✓ Tiffany’s grade saved');}catch(err){status('⚠ Tiffany’s grade NOT saved: '+err.message,true);alert('Grade save failed: '+err.message)}
  finally{couchSavePending=Math.max(0,couchSavePending-1);render()}
 }
-function hqWritePartnerRanks(ids){if(!hqJointEditing())return;const ranks={...(other.ranks||{})};for(const id of activeRankingIds())delete ranks[id];ids.forEach((id,i)=>ranks[id]=i+1);const reviewed={...(other.reviewed||{}),...Object.fromEntries(ids.map(id=>[id,true]))};hq530QueuePartnerRanks(ranks,reviewed);hq530ExplicitRank++;try{render()}finally{hq530ExplicitRank--}}
 function hqSetPartnerRank(id,value){return hq647ManualRank(id,false,'partner',value)}
 function hqNudgePartnerRank(id,dir){return hq647ApplyRank(id,false,'partner','arrow',dir)}
+const sharedRef=doc(db,'shared','dashboard'),legacyRef=doc(db,'users',OWNER,'dashboard','main');
+const ratingsRef=uid=>doc(db,'wishlistRatings',uid);
+const personalRef=uid=>doc(db,'personal',uid),memberRef=uid=>doc(db,'members',uid),requestRef=uid=>doc(db,'requests',uid),invitationRef=email=>doc(db,'invitations',String(email||'').trim().toLowerCase());
+const researchCommentsRef=propertyId=>collection(db,'researchComments',propertyId,'comments');
 const rankOf=(obj,id)=>{let n=hq647RegularRanks(obj)[id];return Number.isInteger(n)&&n>0?n:null};
 const notesOf=(obj,id)=>obj?.notes?.[id]||'';
 const hqClass=p=>['Favorite','Serious inquiry','Price Watch','HOLD'].includes(p.hqClassification)?p.hqClassification:'Watchlist';
@@ -4122,21 +4126,6 @@ function renderAfterCardInteraction(){
 }
 // Keep active personal rankings contiguous; move/clear shifts all neighboring ranks.
 function activeRankingIds(){return shared.filter(p=>(p.decision||'Active')==='Active'&&!p.dreamBigOrigin&&hqProgressLevel(p)<4).map(p=>p.id)}
-function orderedRankedIds(){
- const active=new Set(activeRankingIds());
- return Object.entries(hqRankAccount().ranks||{}).filter(([id,n])=>active.has(id)&&Number.isInteger(Number(n))&&Number(n)>0)
-  .sort((a,b)=>Number(a[1])-Number(b[1])||a[0].localeCompare(b[0])).map(([id])=>id);
-}
-function writeOrderedRanks(ids){
- if(hqEditingTiffany())return hqWritePartnerRanks(ids);
- mine.ranks??={};const active=new Set(activeRankingIds());
- for(const id of active)delete mine.ranks[id];
- ids.forEach((id,i)=>mine.ranks[id]=i+1);
- if(hq524RankActivityId)hq524MarkOwnerActivity(mine,hq524RankActivityId);
- hq524RankActivityId=null;
- queue('mine');render();
-}
-let hq524RankActivityId=null;
 function setRank(id,value){return hq647ManualRank(id,false,'own',value)}
 function nudgeRank(id,direction){return hq647ApplyRank(id,false,'own','arrow',direction==='up'?-1:1)}
 // Initial findings come from the 2026-11-04 research audit; they are NOT independent fact checks.
@@ -7013,7 +7002,6 @@ $('offlineMapReset').onclick=()=>setOfflineZoom(1);
 const dreamRef=doc(db,'shared','dreamBig');
 let dreamState={properties:[],ranks:{},updatedAt:null},dreamLoaded=false,dreamUnsub=null,dreamBusy=false,dreamCloudError=null,dreamCloudStartedAt=null;
 const dreamRank=(id,uid)=>hq530DreamRank(id,uid);
-const dreamNextFreeRank=uid=>{const used=new Set(Object.values(dreamState.ranks?.[uid]||{}).map(Number).filter(n=>Number.isInteger(n)&&n>0));let rank=1;while(used.has(rank))rank++;return rank};
 const dreamStatusText=t=>{const e=$('dreamStatus');if(e)e.textContent=t};
 function watchDream(){if(dreamUnsub)return;dreamCloudError=null;dreamCloudStartedAt=Date.now();dreamStatusText('Connecting to DREAM BIG cloud document…');dreamUnsub=onSnapshot(dreamRef,snap=>{hq530ReceiveDream(snap);dreamLoaded=true;dreamCloudError=null;hq530ScheduleRender()},e=>{dreamCloudError=e;dreamStatusText('⚠ DREAM BIG cloud read failed ['+(e.code||'unknown')+']: '+e.message+' — retry with Refresh Dashboard. Existing data retained.');});}
 function dreamIncome(p){let d=p.details?.income||{};return [d.existing,d.history].filter(Boolean).join(' · ')||'Rental income not verified';}
@@ -11468,7 +11456,7 @@ function hq647DreamRanks(uid){
 }
 function hq647State(ranks,layout){return {ranks:ranks||{},layout:layout||null}}
 function hq647PersonalState(doc){return hq647State(doc?.ranks,doc?.hq647RankLayout)}
-function hq647AckPersonal(uid,before,after){if(!sameResearchValue(before,after))hq647PersonalAcks.set(uid,{before:structuredClone(before),after:structuredClone(after)})}
+function hq647AckPersonal(uid,before,after){if(sameResearchValue(before,after))return;const prev=hq647PersonalAcks.get(uid),history=[...(prev?.history||[]),structuredClone(before)].slice(-12);hq647PersonalAcks.set(uid,{history,after:structuredClone(after)})}
 function hq647Conflict(scope,uid,ranks,layout,message){
  const item={scope,uid,ranks:structuredClone(ranks||{}),rankLayout:structuredClone(layout||null),reason:message,at:new Date().toISOString()};hq647Recovery.push(item);
  let button=$('hq647RankRecovery');if(!button){button=document.createElement('button');button.id='hq647RankRecovery';button.type='button';button.className='btn';button.textContent='Export unsaved ranks';$('refreshDashboard')?.after(button)}
@@ -11479,7 +11467,7 @@ async function hq647ReceivePersonal(snap,uid,own){
  const ticket=(hq647PersonalTickets.get(uid)||0)+1,epoch=hqStorageEpoch;hq647PersonalTickets.set(uid,ticket);
  let data=snap.exists()?snap.data():{notes:{},ranks:{},reviewed:{}};
  const ack=hq647PersonalAcks.get(uid),incoming=hq647PersonalState(data);
- if(ack&&sameResearchValue(incoming,ack.before)&&!sameResearchValue(incoming,ack.after)){
+ if(ack&&ack.history.some(old=>sameResearchValue(incoming,old))&&!sameResearchValue(incoming,ack.after)){
   try{const latest=await sdkGetDocFromServer(personalRef(uid));if(!latest.exists())return;data=latest.data()}catch(err){status('Rank synchronization awaiting server confirmation.',true);return}
  }
  if(epoch!==hqStorageEpoch||hq647PersonalTickets.get(uid)!==ticket||uid!==(own?me?.uid:partnerUid))return;
@@ -11510,8 +11498,7 @@ function hq647ManualRank(id,isDream,who,value){
  if(n!==null&&(!hq647Positive(n)||n>ids.length)){alert('Choose a whole-number rank from 1 to '+ids.length+', or clear to unrank.');return false}
  return hq647ApplyRank(id,isDream,who,'set',n);
 }
-function hq530OrderedRankMap(ranks,ids,id,proposed){const valid=new Set(ids);const order=Object.entries(ranks||{}).filter(([key,n])=>valid.has(key)&&key!==id&&Number.isInteger(n)&&n>0).sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0])).map(([key])=>key);if(proposed!==null&&valid.has(id))order.splice(Math.min(proposed-1,order.length),0,id);return Object.fromEntries(order.map((key,i)=>[key,i+1]));}
-function hq530DreamRank(id,uid){if(!uid||!hqDreamCombinedProperties().some(p=>p.id===id))return null;const n=hq647DreamRanks(uid)[id];return hq647Positive(n)?n:null;}
+function hq530DreamRank(id,uid){if(!uid)return null;const ids=hq530Cycle?(hq530Cycle.dreamIds??=new Set(hqDreamCombinedProperties().map(p=>p.id))):null;if(ids?!ids.has(id):!hqDreamCombinedProperties().some(p=>p.id===id))return null;const n=hq647DreamRanks(uid)[id];return hq647Positive(n)?n:null;}
 function hq645NDRankArrow(p,isDream,who,dir){return hq647ApplyRank(p.id,isDream,who,'arrow',dir)}
 function hq530QueueDreamRank(uid,id,proposed,exactMap=null,layout=null){
  let job=hq530DreamJobs.get(uid);if(!job){const base=structuredClone(dreamState.ranks?.[uid]||{}),baseLayout=structuredClone(dreamState.rankLayouts?.[uid]||null);job={uid,base,baseLayout,desired:base,desiredLayout:baseLayout,busy:false,timer:null,epoch:hqStorageEpoch,activity:new Set()};hq530DreamJobs.set(uid,job)}
