@@ -11409,6 +11409,75 @@ function hq530ReceiveDream(snap){const data=snap.data();data.properties=Array.is
 function hq530ResetSession(){hq646PendingGVR=null;hq631DRCache.clear();hq541Stop=true;hq541Uid='';hq541Health={};hq541Updates=[];hq541Inventory=[];hq541PaintKey='';if($('hq541Updates'))$('hq541Updates').hidden=true;$('hq541Health')?.remove();if(hq530RenderFrame)cancelAnimationFrame(hq530RenderFrame);hq530RenderFrame=0;hq530DeferredMain=null;hq530Nav.regular=hq530Nav.dream=null;hq530NavIntent=null;for(const j of hq530DreamJobs.values())clearTimeout(j.timer);hq530DreamJobs.clear();if(hq530PartnerJob)clearTimeout(hq530PartnerJob.timer);hq530PartnerJob=null;if($('hq530RankNav'))$('hq530RankNav').hidden=true;dreamBusy=false;couchSavePending=0;hqGalleryCache.clear();hqGalleryLoading.clear();hq530GalleryFailed.clear();hq530GalleryBatch=null;hq530GalleryLoaded=false;}
 // Both active rank maps are independent from progression history. Transactions compare the latest
 // rank map for the edited account, preserve the other account and all unrelated manifest fields.
+// v6.4.7: independent rank anchors. Positive numeric ranks remain the compatible saved map.
+let hq647RegularLegacyIds=null;
+const hq647RankCache=new WeakMap(),hq647RankAcks=new Map();
+function hq647RegularIds(rows){return rows.filter(p=>(p.decision||'Active')==='Active'&&!p.dreamBigOrigin&&hqProgressLevel(p)<4).map(p=>p.id)}
+function hq647DreamIds(rows){return [...new Set(rows.filter(p=>!hqIsArchived(p)).map(p=>p.id))]}
+function hq647Infer(ranks,ids){
+ const eligible=new Set(ids),by=new Map(),anchors={};
+ for(const [id,n] of Object.entries(ranks||{})){if(!eligible.has(id)||!Number.isInteger(n)||n<1)continue;if(by.has(n)||n>ids.length)return {};by.set(n,id)}
+ if(!by.size||by.size===ids.length)return {}; // no unambiguous gap separating two ends
+ for(let n=1;by.has(n);n++)anchors[by.get(n)]='top';
+ for(let n=ids.length;n>0&&by.has(n);n--)anchors[by.get(n)]='bottom';
+ return anchors;
+}
+function hq647Anchors(ranks,anchors,legacyIds){return anchors&&typeof anchors==='object'&&!Array.isArray(anchors)?anchors:hq647Infer(ranks,legacyIds)}
+function hq647Project(ranks,anchors,ids){
+ const out={...(ranks||{})},active=new Set(ids),used=new Set(),top=[],bottom=[];
+ for(const [id,n] of Object.entries(out)){if(!active.has(id)||!Number.isInteger(n)||n<1)continue;
+  if(anchors?.[id]==='top')top.push([id,n]);else if(anchors?.[id]==='bottom')bottom.push([id,n]);else{if(used.has(n))return out;used.add(n)}
+ }
+ const order=(a,b)=>a[1]-b[1]||a[0].localeCompare(b[0]);top.sort(order);bottom.sort(order);
+ let lo=1,hi=ids.length;for(const [id] of top){while(used.has(lo))lo++;if(lo>ids.length)return {...ranks};out[id]=lo;used.add(lo++)}
+ for(const [id] of bottom.reverse()){while(used.has(hi))hi--;if(hi<1)return {...ranks};out[id]=hi;used.add(hi--)}
+ return out;
+}
+function hq647Projection(ranks,anchors,ids,legacyIds=ids){
+ if(!ranks)return {};const sig=ids.join('|'),legacy=legacyIds.join('|'),cached=hq647RankCache.get(ranks);
+ if(cached&&cached.sig===sig&&cached.legacy===legacy&&cached.anchors===anchors)return cached.value;
+ const value=hq647Project(ranks,hq647Anchors(ranks,anchors,legacyIds),ids);hq647RankCache.set(ranks,{sig,legacy,anchors,value});return value;
+}
+function hq647RegularMap(account){const ids=activeRankingIds();return hq647Projection(account?.ranks,account?.rankAnchors,ids,hq647RegularLegacyIds||ids)}
+function hq647RankEdit(raw,metadata,ids,id,dir=0,manual=null,legacyIds=ids){
+ const active=new Set(ids),max=active.size;if(!active.has(id)||![-1,0,1].includes(dir))return null;
+ const anchors={...hq647Anchors(raw,metadata,legacyIds)},ranks=hq647Project(raw,anchors,ids),occupied=new Map();
+ for(const [key,n] of Object.entries(ranks)){if(!active.has(key)||!Number.isInteger(n)||n<1)continue;if(n>max||occupied.has(n))return {blocked:true};occupied.set(n,key)}
+ const current=Number.isInteger(ranks[id])&&ranks[id]>0?ranks[id]:null;
+ const side=(key)=>anchors[key]==='top'||anchors[key]==='bottom'?anchors[key]:null;
+ const assign=(key,s)=>{if(s)anchors[key]=s;else delete anchors[key]};
+ const vacancy=(step)=>{let n=step<0?1:max;while(occupied.has(n)&&n>=1&&n<=max)n-=step;return n};
+ let target;
+ if(dir){
+  if(current===null)target=vacancy(dir);
+  else{target=current+dir;if(target<1||target>max)return null;
+   if(!occupied.has(target)){while(target+dir>=1&&target+dir<=max&&!occupied.has(target+dir))target+=dir}
+  }
+ }else{
+  if(manual===null){if(current===null)return null;delete ranks[id];delete anchors[id];return {ranks:hq647Project(ranks,anchors,ids),anchors}}
+  target=Number(manual);if(!Number.isInteger(target)||target<1||target>max||target===current)return null;
+ }
+ if(target<1||target>max)return null;const displaced=occupied.get(target);
+ if(displaced){
+  if(current!==null){const from=side(id),to=side(displaced);ranks[displaced]=current;assign(displaced,from);ranks[id]=target;assign(id,to)}
+  else{ // Explicit numeric entry into an occupied stack inserts at that position; never compact the opposite stack.
+   const s=side(displaced);if(!s)return {blocked:true};
+   const step=s==='top'?1:-1;let gap=target;while(occupied.has(gap)&&gap>=1&&gap<=max){if(side(occupied.get(gap))!==s)return {blocked:true};gap+=step}
+   if(gap<1||gap>max)return {blocked:true};for(let n=gap;n!==target;n-=step)ranks[occupied.get(n-step)]=n;
+   ranks[id]=target;assign(id,s)
+  }
+ }else{
+  ranks[id]=target;
+  if(dir)assign(id,dir<0?'top':'bottom');
+  else{const first=vacancy(-1),last=vacancy(1);assign(id,target===first&&target!==last?'top':target===last&&target!==first?'bottom':null)}
+ }
+ return {ranks:hq647Project(ranks,anchors,ids),anchors};
+}
+function hq647RankPair(ranks,anchors){return {ranks:ranks||{},anchors:anchors||{}}}
+function hq647SamePair(a,b){return sameResearchValue(a.ranks,b.ranks)&&sameResearchValue(a.anchors,b.anchors)}
+function hq647Ack(key,before,after,at){const prior=hq647RankAcks.get(key),history=[...(prior?.history||[]),before].slice(-12);hq647RankAcks.set(key,{history,after,at})}
+function hq647StalePair(key,incoming,at){const ack=hq647RankAcks.get(key);return !!(ack&&typeof at==='string'&&at<=ack.at&&!hq647SamePair(incoming,ack.after)&&ack.history.some(x=>hq647SamePair(x,incoming)))}
+function hq647RetainConflict(key,desired){try{localStorage.setItem('hq647-unsaved-ranking:'+key,JSON.stringify({at:new Date().toISOString(),...desired}))}catch(e){console.warn('Ranking conflict recovery copy could not be stored',e)}}
 function hq530OrderedRankMap(ranks,ids,id,proposed){const valid=new Set(ids);const order=Object.entries(ranks||{}).filter(([key,n])=>valid.has(key)&&key!==id&&Number.isInteger(n)&&n>0).sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0])).map(([key])=>key);if(proposed!==null&&valid.has(id))order.splice(Math.min(proposed-1,order.length),0,id);return Object.fromEntries(order.map((key,i)=>[key,i+1]));}
 function hq530DreamRank(id,uid){if(!uid)return null;const ids=hq530Cycle?(hq530Cycle.dreamIds??=new Set(dreamState.properties.filter(p=>!hqIsArchived(p)).map(p=>p.id))):null;if(ids?!ids.has(id):!dreamState.properties.some(p=>p.id===id&&!hqIsArchived(p)))return null;const ranks=hq530DreamJobs.get(uid)?.desired||dreamState.ranks?.[uid]||{};const n=ranks[id];return Number.isInteger(n)&&n>0?n:null;}
 function hq645RankArrowMap(ranks,ids,id,dir){
