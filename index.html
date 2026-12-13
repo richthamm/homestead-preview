@@ -3493,10 +3493,14 @@ async function hqSetCouchRating(pid,key,value){
  });status('✓ Tiffany’s grade saved');}catch(err){status('⚠ Tiffany’s grade NOT saved: '+err.message,true);alert('Grade save failed: '+err.message)}
  finally{couchSavePending=Math.max(0,couchSavePending-1);render()}
 }
-function hqWritePartnerRanks(ids){if(!hqJointEditing())return;const ranks={...(other.ranks||{})};for(const id of activeRankingIds())delete ranks[id];ids.forEach((id,i)=>ranks[id]=i+1);const reviewed={...(other.reviewed||{}),...Object.fromEntries(ids.map(id=>[id,true]))};hq530QueuePartnerRanks(ranks,reviewed);hq530ExplicitRank++;try{render()}finally{hq530ExplicitRank--}}
-function hqSetPartnerRank(id,value){if(!hqJointEditing())return;hq530BeginRankNav('regular',id,rankOf(other,id)!==null,value!=='');hq530ExplicitRank++;try{return hq647ApplyRegular(id,'partner',0,value)}finally{hq530ExplicitRank--;hq530FinishRankNav()}}
-function hqNudgePartnerRank(id,dir){if(!hqJointEditing())return;hq530BeginRankNav('regular',id,rankOf(other,id)!==null,true);hq530ExplicitRank++;try{return hq647ApplyRegular(id,'partner',dir==='up'||dir===-1?-1:1,null)}finally{hq530ExplicitRank--;hq530FinishRankNav()}}
 
+function hqSetPartnerRank(id,value){if(!hqJointEditing())return;hq530BeginRankNav('regular',id,rankOf(other,id)!==null,value!=='');hq530ExplicitRank++;try{return hq647ApplyRegular(id,'partner',0,value)}finally{hq530ExplicitRank--;hq530FinishRankNav()}}
+function hqNudgePartnerRank(id,dir){if(!hqJointEditing())return;hq530BeginRankNav('regular',id,rankOf(other,id)!==null,true);hq530ExplicitRank++;try{return hq647ApplyRegular(id,'partner',dir==='up'||Number(dir)===-1?-1:1,null)}finally{hq530ExplicitRank--;hq530FinishRankNav()}}
+
+const sharedRef=doc(db,'shared','dashboard'),legacyRef=doc(db,'users',OWNER,'dashboard','main');
+const ratingsRef=uid=>doc(db,'wishlistRatings',uid);
+const personalRef=uid=>doc(db,'personal',uid),memberRef=uid=>doc(db,'members',uid),requestRef=uid=>doc(db,'requests',uid),invitationRef=email=>doc(db,'invitations',String(email||'').trim().toLowerCase());
+const researchCommentsRef=propertyId=>collection(db,'researchComments',propertyId,'comments');
 const rankOf=(obj,id)=>{let n=hq647RegularMap(obj)[id];return Number.isInteger(n)&&n>0?n:null};
 const notesOf=(obj,id)=>obj?.notes?.[id]||'';
 const hqClass=p=>['Favorite','Serious inquiry','Price Watch','HOLD'].includes(p.hqClassification)?p.hqClassification:'Watchlist';
@@ -3545,14 +3549,7 @@ function updatePersonalChoice(account,id,value){
  account.classifications??={};account.reviewed??={};account.ranks??={};
  account.classifications[id]=value;
  hq524MarkOwnerActivity(account,id);
- if(before==='Watchlist'&&value!=='Watchlist'&&value!=='HOLD'){
-   const ranked=orderedFor(account).filter(x=>x!==id);
-   const marked=ranked.filter(x=>personalClass(account,x)!=='Watchlist');
-   const unmarked=ranked.filter(x=>personalClass(account,x)==='Watchlist');
-   const newOrder=[...marked,id,...unmarked];
-   for(const key of activeRankingIds())delete account.ranks[key];
-   newOrder.forEach((key,index)=>account.ranks[key]=index+1);
- }
+ if(before==='Watchlist'&&value!=='Watchlist'&&value!=='HOLD')hq647PromoteChoice(account,id);
  return true;
 }
 async function setPersonalClassification(id,value,who){
@@ -3571,8 +3568,12 @@ async function setPersonalClassification(id,value,who){
   partnerDecisionSaving=true;
   try{
    // Update only decision fields. Never write Tiffany's notes or criterion flames.
-   await updateDoc(personalRef(partnerUid),{classifications:next.classifications,reviewed:next.reviewed,ranks:next.ranks,updatedAt:new Date().toISOString()});
-   other={...other,classifications:next.classifications,reviewed:next.reviewed,ranks:next.ranks};
+   const previousClass=personalClass(other,id);
+   await runTransaction(db,async tx=>{const ref=personalRef(partnerUid),snap=await tx.get(ref),data=snap.data()||{};tx.update(ref,{classifications:{...data.classifications,[id]:value},reviewed:{...data.reviewed,[id]:true},updatedAt:new Date().toISOString()})});
+   const latest={...other,classifications:{...other.classifications,[id]:value},reviewed:{...other.reviewed,[id]:true}};
+   if(previousClass==='Watchlist'&&value!=='Watchlist'&&value!=='HOLD')hq647PromoteChoice(latest,id);
+   if(!hq647SamePair(hq647RankPair(latest.ranks,latest.rankAnchors),hq647RankPair(other.ranks,other.rankAnchors)))hq530QueuePartnerRanks(latest.ranks,latest.reviewed,latest.rankAnchors);
+   other={...other,classifications:latest.classifications,reviewed:latest.reviewed};
    status('✓ Tiffany’s decision saved');renderAfterCardInteraction();
   }catch(err){status('⚠ Tiffany’s decision was NOT saved: '+err.message,true);render()}
   finally{partnerDecisionSaving=false}
@@ -4045,14 +4046,27 @@ function decodeSharedFromFirestore(properties){
 function hqEditingTextarea(){const el=document.activeElement;return !!(el&&el.isConnected&&el.matches('textarea:not([readonly]):not([disabled])'))}
 function scheduleHqSaveAfterEdit(){clearTimeout(saveTimer);if(ready&&(dirtyShared||dirtyMine))saveTimer=setTimeout(flush,1500)}
 let hqPersonalSynced={};
-function hqPersonalDiff(before,after){const patch={};for(const group of ['notes','ranks','reviewed','criterionFlames','classifications']){const prior=before?.[group]||{},next=after?.[group]||{};for(const key of new Set([...Object.keys(prior),...Object.keys(next)])){if(!sameResearchValue(prior[key],next[key])){(patch[group]??={})[key]=Object.hasOwn(next,key)?structuredClone(next[key]):null;}}}return patch;}
+function hqPersonalDiff(before,after){const patch={};for(const group of ['notes','ranks','rankAnchors','reviewed','criterionFlames','classifications']){const prior=before?.[group]||{},next=after?.[group]||{};for(const key of new Set([...Object.keys(prior),...Object.keys(next)])){if(!sameResearchValue(prior[key],next[key])){(patch[group]??={})[key]=Object.hasOwn(next,key)?structuredClone(next[key]):null;}}}return patch;}
 function queue(kind){if(!ready)return;if(kind==='shared')dirtyShared=true;else dirtyMine=true;status(hqEditingTextarea()?'Editing · save after leaving field':'Saving changes…');clearTimeout(saveTimer);if(!hqEditingTextarea())scheduleHqSaveAfterEdit()}
 document.addEventListener('focusout',e=>{if(e.target.matches?.('textarea:not([readonly]):not([disabled])'))setTimeout(()=>{if(!hqEditingTextarea()){scheduleHqSaveAfterEdit();hq530ApplyDeferredMain()}},0)},true);
 async function flush(){if(saveBusy||!ready)return;if(hqEditingTextarea()){clearTimeout(saveTimer);return;}saveBusy=true;let writeShared=dirtyShared,writeMine=dirtyMine;dirtyShared=false;dirtyMine=false;try{
  if(writeShared){let snapshot=encodeSharedForFirestore(shared);await setDoc(sharedRef,{properties:snapshot,updatedAt:new Date().toISOString()},{merge:true});}
- if(writeMine){const submitted=structuredClone(mine),rankBase=structuredClone(hqPersonalSynced?.ranks||{});const patch=hqPersonalDiff(hqPersonalSynced,submitted);if(Object.keys(patch).length){await runTransaction(db,async tx=>{const ref=personalRef(me.uid),snap=await tx.get(ref),current=snap.exists()?snap.data():{};if(patch.ranks&&!sameResearchValue(current.ranks||{},rankBase)){const err=Error('Rankings changed on another device; cloud ranks retained.');err.hqRankConflict=true;err.cloud=current;throw err;}for(const [group,items] of Object.entries(patch)){const merged={...(current[group]||{})};for(const [key,value] of Object.entries(items)){if(value===null)delete merged[key];else merged[key]=value;}current[group]=merged;}tx.set(ref,{...current,updatedAt:new Date().toISOString()});});hqPersonalSynced=submitted;}}
+ if(writeMine){
+  const submitted=structuredClone(mine),base=structuredClone(hqPersonalSynced),patch=hqPersonalDiff(base,submitted);
+  const expected=hq647RankPair(base.ranks,base.rankAnchors),desired=hq647RankPair(submitted.ranks,submitted.rankAnchors);
+  const rankWrite=!!(patch.ranks||patch.rankAnchors||submitted.rankAnchors!==undefined&&base.rankAnchors===undefined),at=new Date().toISOString(),uid=me.uid;
+  if(Object.keys(patch).length||rankWrite){await runTransaction(db,async tx=>{
+   const ref=personalRef(uid),snap=await tx.get(ref),current=snap.exists()?snap.data():{};
+   if(rankWrite){const previous=hq647RankPair(current.ranks,current.rankAnchors);
+    if(!hq647SamePair(previous,expected)&&!hq647SamePair(previous,desired)){const err=Error('Rankings changed in the cloud; save paused to protect both versions.');err.hqRankConflict=true;err.cloud=current;throw err}
+   }
+   for(const [group,items] of Object.entries(patch)){if(group==='ranks'||group==='rankAnchors')continue;const merged={...(current[group]||{})};for(const [key,value] of Object.entries(items)){if(value===null)delete merged[key];else merged[key]=value;}current[group]=merged;}
+   if(rankWrite){current.ranks=desired.ranks;current.rankAnchors=desired.anchors}
+   tx.set(ref,{...current,updatedAt:at});
+  });if(rankWrite)hq647Ack('regular:'+uid,expected,desired,at);hqPersonalSynced=submitted;}
+ }
  status('✓ Cloud saved at '+new Date().toLocaleTimeString());
- }catch(e){if(writeShared)dirtyShared=true;if(writeMine)dirtyMine=true;if(e.hqRankConflict){mine={...mine,ranks:structuredClone(e.cloud.ranks||{})};hqPersonalSynced={...hqPersonalSynced,ranks:structuredClone(e.cloud.ranks||{})};hq530Nav.regular=null;alert('Your ranking conflicted with another device. Latest cloud ranks restored; other unsaved edits will still save.');}status('⚠ Save failed: '+e.message,true)}finally{saveBusy=false;hq530ApplyDeferredMain();if((dirtyShared||dirtyMine)&&ready&&!$('backupstatus').classList.contains('needsbackup'))scheduleHqSaveAfterEdit();else if(hqRenderDeferredWhileEditing&&!hqTextEditorActive()){hqRenderDeferredWhileEditing=false;render()}}}
+ }catch(e){if(writeShared)dirtyShared=true;if(writeMine)dirtyMine=true;if(e.hqRankConflict){hq647RetainConflict('regular:'+me.uid,hq647RankPair(mine.ranks,mine.rankAnchors));mine={...mine,ranks:structuredClone(e.cloud.ranks||{}),rankAnchors:e.cloud.rankAnchors};hqPersonalSynced={...hqPersonalSynced,ranks:structuredClone(e.cloud.ranks||{}),rankAnchors:e.cloud.rankAnchors};hq530Nav.regular=null;alert('A cloud ranking conflict was detected. Latest cloud ranks retained; use Download unsaved ranking to recover your pending changes. Other unsaved edits will still save.');}status('⚠ Save failed: '+e.message,true)}finally{saveBusy=false;hq530ApplyDeferredMain();if((dirtyShared||dirtyMine)&&ready&&!$('backupstatus').classList.contains('needsbackup'))scheduleHqSaveAfterEdit();else if(hqRenderDeferredWhileEditing&&!hqTextEditorActive()){hqRenderDeferredWhileEditing=false;render()}}}
 window.addEventListener('beforeunload',e=>{if(dirtyShared||dirtyMine||saveBusy||ratingsDirty||ratingsBusy||couchSavePending||hq530DreamJobs.size||hq530PartnerJob){e.preventDefault();e.returnValue=''}});
 async function requestAccess(user){try{await setDoc(requestRef(user.uid),{uid:user.uid,email:user.email||'',name:user.displayName||'',requestedAt:serverTimestamp()});gate('Access requested. Rich can approve your Google account. Please return after approval.','<button class="btn" id="pendingLogout">Sign out</button>');$('pendingLogout').onclick=()=>signOut(auth)}catch(e){gate('Request failed: '+e.message)}}
 // The invitation is created by the owner. The verified-email claim is enforced in Firestore rules.
@@ -4097,11 +4111,11 @@ async function migrate(){if(!confirm('Migrate from the OLD dashboard into Versio
  }catch(e){alert('Migration stopped: '+e.message+' Check Version 2 before retrying.')}}
 async function start(){if(!await hqStorageStart())return;let mref=memberRef(me.uid);listen(mref,snap=>{if(!snap.exists()||snap.data().active!==true){cleanup();gate('Your account is not approved. Request access from Rich.','<button class="btn primary" id="request">Request approval</button> <button class="btn" id="pendingLogout">Sign out</button>');$('request').onclick=()=>requestAccess(auth.currentUser);$('pendingLogout').onclick=()=>signOut(auth);return}member=snap.data();});
  listen(sharedRef,snap=>{hq528LoadZones(snap.data());if(!snap.metadata?.fromCache){try{const started=Number(sessionStorage.getItem('hq528ReloadStarted'));if(started){sessionStorage.removeItem('hq528ReloadStarted');const op=hq528Begin('Refresh Dashboard','Current cloud property records retrieved');op.start=started;hq528Stage(op,'Cloud records retrieved · dashboard refreshed');hq528End(op)}}catch{}}hq530ReceiveMain(snap);if(me.uid===OWNER&&!snap.exists()){status('No Version 2 properties found. Use Owner Tools → Data Protection → Emergency Data Restore if recovery is needed.',true)}else if(snap.metadata?.fromCache){status('⚠ Viewing locally cached property data; cloud connection not yet confirmed.',true)}else{status('✓ Cloud connected · '+shared.length+' properties loaded')};});
- listen(personalRef(me.uid),snap=>{if(!dirtyMine&&!saveBusy){mine=snap.exists()?snap.data():{notes:{},ranks:{},reviewed:{}};hqPersonalSynced=structuredClone(mine);hq530ScheduleRender()}});
+ unsubs.push(sdkOnSnapshot(personalRef(me.uid),{includeMetadataChanges:true},snap=>{if(snap.metadata?.fromCache||snap.metadata?.hasPendingWrites||dirtyMine||saveBusy)return;const data=snap.exists()?snap.data():{notes:{},ranks:{},reviewed:{}};if(hq647StalePair('regular:'+me.uid,hq647RankPair(data.ranks,data.rankAnchors),data.updatedAt))return;mine=data;hqPersonalSynced=structuredClone(mine);hq530ScheduleRender()},e=>status('Personal sync error: '+e.message,true)));
  ratingsUnsub=onSnapshot(ratingsRef(me.uid),snap=>{
    if(!ratingsDirty&&!ratingsBusy){myRatings=snap.exists()?snap.data():{ratings:{}};myRatings.loaded=true;ratingsReady=true;hq530ScheduleRender();initializeOwnerRatings()}
  },e=>status('⚠ Personal ratings could not load: '+e.message,true));
- listen(query(collection(db,'members')),snap=>{let members=snap.docs.filter(d=>d.data().active===true);let partner=members.find(d=>d.id!==me.uid);let next=partner?.id||null;if(next!==partnerUid){partnerUid=next;if(window.otherUnsub)window.otherUnsub();if(partnerRatingsUnsub)partnerRatingsUnsub();partnerRatings={ratings:{}};other={};if(partnerUid){window.otherUnsub=onSnapshot(personalRef(partnerUid),s=>{hq530ReceivePartner(s.exists()?s.data():{notes:{},ranks:{},reviewed:{}})});partnerRatingsUnsub=onSnapshot(ratingsRef(partnerUid),snap=>{partnerRatings=snap.exists()?snap.data():{ratings:{}};partnerRatings.loaded=true;hq530ScheduleRender()},e=>status('Partner ratings sync error: '+e.message,true))}hq530ScheduleRender()}});
+ listen(query(collection(db,'members')),snap=>{let members=snap.docs.filter(d=>d.data().active===true);let partner=members.find(d=>d.id!==me.uid);let next=partner?.id||null;if(next!==partnerUid){partnerUid=next;if(window.otherUnsub)window.otherUnsub();if(partnerRatingsUnsub)partnerRatingsUnsub();partnerRatings={ratings:{}};other={};if(partnerUid){window.otherUnsub=sdkOnSnapshot(personalRef(partnerUid),{includeMetadataChanges:true},s=>{if(s.metadata?.fromCache||s.metadata?.hasPendingWrites)return;hq530ReceivePartner(s.exists()?s.data():{notes:{},ranks:{},reviewed:{}})},e=>status('Partner sync error: '+e.message,true));partnerRatingsUnsub=onSnapshot(ratingsRef(partnerUid),snap=>{partnerRatings=snap.exists()?snap.data():{ratings:{}};partnerRatings.loaded=true;hq530ScheduleRender()},e=>status('Partner ratings sync error: '+e.message,true))}hq530ScheduleRender()}});
  unsubs.push(onSnapshot(doc(db,'shared','assessmentConfig'),snapshot=>{if(snapshot.exists()&&!hq492EditorState){try{const config=snapshot.data();hq492ActiveSections=JSON.parse(JSON.stringify(config.sections));hq492ActiveRubrics=JSON.parse(JSON.stringify(config.rubrics));hq492RevisionVersion=config.version||1;hq527ActiveRules=hq527ValidateRules(config.financialRules||hq527DefaultRules);hq492ActivateConfiguration(config)}catch(e){console.warn('Assessment configuration could not load',e)}}},e=>console.warn('Assessment configuration not accessible',e.message)));
  ready=true;open();hqUpdateCouchUI();$('identity').textContent=(me.uid===OWNER?'Rich (owner)':'Tiffany (member)')+' · '+(me.email||'');$('sort').value=me.uid===OWNER?'rich':'tiffany';$('sortDirection').value='asc';if(me.uid===OWNER)showAdmin();render();}
 onAuthStateChanged(auth,async user=>{cleanup();$('admin').classList.add('hidden');if(window.otherUnsub){window.otherUnsub();window.otherUnsub=null}if(!user){gate('Sign in with Google to access your private homestead dashboard.','<button class="btn primary" id="googleLogin">Sign in with Google</button>');$('googleLogin').onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){gate('Sign-in failed: '+e.message,'<button class="btn primary" id="retry">Try again</button>');$('retry').onclick=()=>location.reload()}};return}
@@ -4129,16 +4143,7 @@ function orderedRankedIds(){
  return Object.entries(hq647RegularMap(hqRankAccount())).filter(([id,n])=>active.has(id)&&Number.isInteger(Number(n))&&Number(n)>0)
   .sort((a,b)=>Number(a[1])-Number(b[1])||a[0].localeCompare(b[0])).map(([id])=>id);
 }
-function writeOrderedRanks(ids){
- if(hqEditingTiffany())return hqWritePartnerRanks(ids);
- mine.ranks??={};const active=new Set(activeRankingIds());
- for(const id of active)delete mine.ranks[id];
- ids.forEach((id,i)=>mine.ranks[id]=i+1);
- if(hq524RankActivityId)hq524MarkOwnerActivity(mine,hq524RankActivityId);
- hq524RankActivityId=null;
- queue('mine');render();
-}
-let hq524RankActivityId=null;
+
 function setRank(id,value){return hq647ApplyRegular(id,'own',0,value)}
 function nudgeRank(id,direction){return hq647ApplyRegular(id,'own',direction==='up'?-1:1,null)}
 
@@ -7242,16 +7247,7 @@ async function promoteDream(id){if(me?.uid!==OWNER||dreamBusy)return;const p=dre
 
 // v4.2: reversible transitions preserve the property record, photo gallery and
 // original per-user DREAM BIG positions. Only the transfer transaction writes.
-function hqRestoreDreamRankMaps(existing,record){
- const ranks=structuredClone(existing||{});
- for(const [uid,requested] of Object.entries(record?.dreamBigRanks||{})){
-  if(!Number.isInteger(requested)||requested<1)continue;
-  const order=Object.entries(ranks[uid]||{}).filter(([id,n])=>id!==record.id&&Number.isInteger(n)&&n>0).sort((a,b)=>a[1]-b[1]).map(([id])=>id);
-  order.splice(Math.min(requested-1,order.length),0,record.id);
-  ranks[uid]=Object.fromEntries(order.map((id,i)=>[id,i+1]));
- }
- return ranks;
-}
+
 async function hqReturnToDreamBig(id){
  if(me?.uid!==OWNER||dreamBusy)return;
  const p=shared.find(x=>x.id===id);
@@ -11355,9 +11351,9 @@ function hq530ScheduleRender(){if(!ready||hq530RenderFrame)return;hq530RenderFra
 function hq530ReceiveMain(snap){const data=snap.data();if(dirtyShared||saveBusy||hqTextEditorActive()){hq530DeferredMain=snap;return;}const rows=decodeSharedFromFirestore(data.properties||[]);if(Array.isArray(data.rankLegacyIds))hq647RegularLegacyIds=data.rankLegacyIds;hq541Compare(shared,rows,'Regular HQ');hqStorageMainBaseline=hqStorageNormalize(rows);if(!sameResearchValue(shared,rows)){shared=rows;hq530ScheduleRender();initializeOwnerRatings()}else hq530ScheduleRender();}
 function hq530ApplyDeferredMain(){if(!ready||dirtyShared||saveBusy||hqTextEditorActive()||!hq530DeferredMain)return;const snap=hq530DeferredMain;hq530DeferredMain=null; // If a shared save occurred after this deferred snapshot, refresh once against the server rather than apply stale data.
  hqStorageRefreshMain();}
-function hq530ReceivePartner(data){if(hq530PartnerJob){data={...data,ranks:other.ranks,reviewed:{...data.reviewed,...other.reviewed}};}if(!sameResearchValue(other,data)){other=data;hq530ScheduleRender()}}
-function hq530ReceiveDream(snap){const data=snap.data();data.properties=Array.isArray(data.properties)?data.properties:[];data.ranks=data.ranks||{};hq541Compare(dreamState.properties,data.properties,'DREAM BIG');dreamState=data;}
-function hq530ResetSession(){hq646PendingGVR=null;hq631DRCache.clear();hq541Stop=true;hq541Uid='';hq541Health={};hq541Updates=[];hq541Inventory=[];hq541PaintKey='';if($('hq541Updates'))$('hq541Updates').hidden=true;$('hq541Health')?.remove();if(hq530RenderFrame)cancelAnimationFrame(hq530RenderFrame);hq530RenderFrame=0;hq530DeferredMain=null;hq530Nav.regular=hq530Nav.dream=null;hq530NavIntent=null;for(const j of hq530DreamJobs.values())clearTimeout(j.timer);hq530DreamJobs.clear();if(hq530PartnerJob)clearTimeout(hq530PartnerJob.timer);hq530PartnerJob=null;if($('hq530RankNav'))$('hq530RankNav').hidden=true;dreamBusy=false;couchSavePending=0;hqGalleryCache.clear();hqGalleryLoading.clear();hq530GalleryFailed.clear();hq530GalleryBatch=null;hq530GalleryLoaded=false;}
+function hq530ReceivePartner(data){if(hq647StalePair('regular:'+partnerUid,hq647RankPair(data.ranks,data.rankAnchors),data.updatedAt))return;if(hq530PartnerJob){data={...data,ranks:other.ranks,rankAnchors:other.rankAnchors,reviewed:{...data.reviewed,...other.reviewed}};}if(!sameResearchValue(other,data)){other=data;hq530ScheduleRender()}}
+function hq530ReceiveDream(snap){const data=snap.data();data.properties=Array.isArray(data.properties)?data.properties:[];data.ranks=data.ranks||{};for(const uid of Object.keys(dreamState.ranks||{})){if(hq647StalePair('dream:'+uid,hq647RankPair(data.ranks[uid],data.rankAnchors?.[uid]),data.updatedAt)){data.ranks[uid]=dreamState.ranks[uid];data.rankAnchors={...(data.rankAnchors||{}),[uid]:dreamState.rankAnchors?.[uid]||{}}}}hq541Compare(dreamState.properties,data.properties,'DREAM BIG');dreamState=data;}
+function hq530ResetSession(){hq647RankAcks.clear();hq647RegularLegacyIds=null;$('hq647RankRecovery')?.remove();hq646PendingGVR=null;hq631DRCache.clear();hq541Stop=true;hq541Uid='';hq541Health={};hq541Updates=[];hq541Inventory=[];hq541PaintKey='';if($('hq541Updates'))$('hq541Updates').hidden=true;$('hq541Health')?.remove();if(hq530RenderFrame)cancelAnimationFrame(hq530RenderFrame);hq530RenderFrame=0;hq530DeferredMain=null;hq530Nav.regular=hq530Nav.dream=null;hq530NavIntent=null;for(const j of hq530DreamJobs.values())clearTimeout(j.timer);hq530DreamJobs.clear();if(hq530PartnerJob)clearTimeout(hq530PartnerJob.timer);hq530PartnerJob=null;if($('hq530RankNav'))$('hq530RankNav').hidden=true;dreamBusy=false;couchSavePending=0;hqGalleryCache.clear();hqGalleryLoading.clear();hq530GalleryFailed.clear();hq530GalleryBatch=null;hq530GalleryLoaded=false;}
 // Both active rank maps are independent from progression history. Transactions compare the latest
 // rank map for the edited account, preserve the other account and all unrelated manifest fields.
 // v6.4.7: independent rank anchors. Positive numeric ranks remain the compatible saved map.
@@ -11466,6 +11462,16 @@ function hq647RestoreDreamRanks(existing,record,rows,metadata){
  }
  return ranks;
 }
+function hq647PromoteChoice(account,id){
+ const ids=activeRankingIds(),active=new Set(ids),prior=hq647Anchors(account.ranks,account.rankAnchors,hq647RegularLegacyIds||ids),anchors={...prior},ranks=hq647Project(account.ranks,anchors,ids),used=new Set();
+ if(!active.has(id))return;
+ for(const [key,n] of Object.entries(ranks)){if(!active.has(key)||!Number.isInteger(n)||n<1)continue;if(n>ids.length||used.has(n))return;used.add(n)}
+ if(ranks[id]&&!hq647Side(anchors[id]))return;
+ const top=ids.filter(key=>key!==id&&hq647Side(anchors[key])==='top'&&ranks[key]).sort((a,b)=>ranks[a]-ranks[b]);
+ const ordered=[...top.filter(key=>personalClass(account,key)!=='Watchlist'),id,...top.filter(key=>personalClass(account,key)==='Watchlist')];
+ anchors[id]={side:'top'};ordered.forEach((key,i)=>ranks[key]=i+1);
+ account.rankAnchors=hq647ReorderAnchors(ranks,anchors,ids,prior);account.ranks=hq647Project(ranks,account.rankAnchors,ids);
+}
 function hq647Blocked(){status('Some legacy ranks overlap or exceed the active list. Clear or explicitly correct those ranks before moving other properties.',true)}
 function hq647ApplyRegular(id,who,dir,value){
  const partner=who==='partner';if(!ready||!me?.uid||partner&&!hqJointEditing())return;
@@ -11491,20 +11497,73 @@ function hq647RankPair(ranks,anchors){return {ranks:ranks||{},anchors:anchors||{
 function hq647SamePair(a,b){return sameResearchValue(a.ranks,b.ranks)&&sameResearchValue(a.anchors,b.anchors)}
 function hq647Ack(key,before,after,at){const prior=hq647RankAcks.get(key),history=[...(prior?.history||[]),before].slice(-12);hq647RankAcks.set(key,{history,after,at})}
 function hq647StalePair(key,incoming,at){const ack=hq647RankAcks.get(key);return !!(ack&&typeof at==='string'&&at<=ack.at&&!hq647SamePair(incoming,ack.after)&&ack.history.some(x=>hq647SamePair(x,incoming)))}
-function hq647RetainConflict(key,desired){try{localStorage.setItem('hq647-unsaved-ranking:'+key,JSON.stringify({at:new Date().toISOString(),...desired}))}catch(e){console.warn('Ranking conflict recovery copy could not be stored',e)}}
-function hq530OrderedRankMap(ranks,ids,id,proposed){const valid=new Set(ids);const order=Object.entries(ranks||{}).filter(([key,n])=>valid.has(key)&&key!==id&&Number.isInteger(n)&&n>0).sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0])).map(([key])=>key);if(proposed!==null&&valid.has(id))order.splice(Math.min(proposed-1,order.length),0,id);return Object.fromEntries(order.map((key,i)=>[key,i+1]));}
+function hq647RetainConflict(key,desired){
+ const payload={format:'hq-ranking-recovery-v1',scope:key,at:new Date().toISOString(),...structuredClone(desired)};
+ try{localStorage.setItem('hq647-unsaved-ranking:'+key,JSON.stringify(payload))}catch(e){console.warn('Ranking conflict recovery copy could not be stored',e)}
+ let button=$('hq647RankRecovery');if(!button){button=document.createElement('button');button.id='hq647RankRecovery';button.type='button';button.className='btn';button.textContent='Download unsaved ranking';$('backupstatus')?.after(button)}
+ button.onclick=()=>downloadResearchJSON(payload,'HQ_Unsaved_Ranking_Recovery.json');
+}
+
 function hq530DreamRank(id,uid){if(!uid)return null;const ids=hq530Cycle?(hq530Cycle.dreamRankIds??=hq647DreamIds(dreamState.properties)):hq647DreamIds(dreamState.properties);if(!ids.includes(id))return null;const job=hq530DreamJobs.get(uid),ranks=job?.desired||dreamState.ranks?.[uid]||{},anchors=job?.desiredAnchors??dreamState.rankAnchors?.[uid];const n=hq647Projection(ranks,anchors,ids)[id];return Number.isInteger(n)&&n>0?n:null;}
 function hq645NDRankArrow(p,isDream,who,dir){if(isDream)return hq647ApplyDream(p.id,who,dir,null);return who==='partner'?hqNudgePartnerRank(p.id,dir):nudgeRank(p.id,dir<0?'up':'down')}
 
-function hq530QueueDreamRank(uid,id,proposed,exactMap=null){let job=hq530DreamJobs.get(uid);if(!job){const base=structuredClone(dreamState.ranks?.[uid]||{});job={uid,base,desired:base,busy:false,timer:null,epoch:hqStorageEpoch,activity:new Set()};hq530DreamJobs.set(uid,job)}job.desired=exactMap===null?hq530OrderedRankMap(job.desired,hqDreamCombinedProperties().map(p=>p.id),id,proposed):exactMap;clearTimeout(job.timer);dreamBusy=true;status('Saving DREAM BIG rankings…');if(!job.busy)job.timer=setTimeout(()=>hq530SaveDreamJob(job),250);}
-async function hq530SaveDreamJob(job){if(job.busy||job.epoch!==hqStorageEpoch)return;job.busy=true;const submitted=structuredClone(job.desired),expected=structuredClone(job.base),uid=job.uid;let committed;const activity=[...job.activity];
- try{await sdkRunTransaction(db,async tx=>{const ref=hqStoreManifest('dream'),pr=personalRef(uid),[snap,ps]=await Promise.all([tx.get(ref),tx.get(pr)]);if(!ps.exists())throw Error('Personal review record unavailable.');if(!snap.exists())throw Error('DREAM BIG manifest missing.');const m=snap.data();hqStorageValidateManifest(m,'dream');const previous=m.metadata.ranks?.[uid]||{};if(!sameResearchValue(previous,expected))throw Error('Rankings changed on another device. Your change was not applied; refresh and retry.');if(Object.keys(submitted).some(id=>!m.ids.includes(id)))throw Error('A property progressed during ranking. Refresh and retry.');const revision=crypto.randomUUID();committed={...m,revision,metadata:{...m.metadata,ranks:{...(m.metadata.ranks||{}),[uid]:submitted},updatedAt:new Date().toISOString()}};if(hqStorageBytes(committed)+2048>HQ_PROPERTY_SAFE_BYTES)throw Error('Ranking manifest too large.');tx.set(ref,committed);tx.update(pr,{reviewed:{...ps.data().reviewed,...Object.fromEntries(activity.map(id=>[id,true]))},updatedAt:new Date().toISOString()})});if(job.epoch!==hqStorageEpoch)return;const account=uid===me.uid?mine:other;for(const id of activity){hq524MarkOwnerActivity(account,id);job.activity.delete(id)}if(uid===me.uid)hqPersonalSynced={...hqPersonalSynced,reviewed:{...hqPersonalSynced.reviewed,...Object.fromEntries(activity.map(id=>[id,true]))}};job.base=submitted;dreamState.ranks={...dreamState.ranks,[uid]:submitted};if(sameResearchValue(job.desired,submitted)){hq530DreamJobs.delete(uid);status('✓ DREAM BIG rankings saved');}else{job.busy=false;job.timer=setTimeout(()=>hq530SaveDreamJob(job),0);return;}}
- catch(e){if(job.epoch!==hqStorageEpoch)return;hq530DreamJobs.delete(uid);hq530Nav.dream=null;status('⚠ DREAM BIG rank NOT saved: '+e.message,true);try{const latest=await sdkGetDocFromServer(hqStoreManifest('dream'));if(latest.exists()&&job.epoch===hqStorageEpoch)dreamState.ranks=latest.data().metadata.ranks||{}}catch{}alert('DREAM BIG rank change was not saved. Previous cloud ranking retained. '+e.message);}
- finally{job.busy=false;if(job.epoch===hqStorageEpoch){dreamBusy=hq530DreamJobs.size>0;hq530ScheduleRender();}}}
-function hq530QueuePartnerRanks(ranks,reviewed){let job=hq530PartnerJob;if(!job){job={base:structuredClone(other.ranks||{}),baseReviewed:structuredClone(other.reviewed||{}),desired:ranks,reviewed,uid:partnerUid,epoch:hqStorageEpoch,busy:false,timer:null};hq530PartnerJob=job;couchSavePending++}else{job.desired=ranks;job.reviewed=reviewed;}other={...other,ranks,reviewed};clearTimeout(job.timer);status('Saving her ranks…');if(!job.busy)job.timer=setTimeout(()=>hq530SavePartnerJob(job),250);}
-async function hq530SavePartnerJob(job){if(job.busy||job.epoch!==hqStorageEpoch)return;job.busy=true;const ranks=structuredClone(job.desired),reviewed=structuredClone(job.reviewed),expected=structuredClone(job.base);let failed=false;try{await runTransaction(db,async tx=>{const ref=personalRef(job.uid),snap=await tx.get(ref),data=snap.exists()?snap.data():{};if(!sameResearchValue(data.ranks||{},expected))throw Error('Her rankings changed on another device; retry after sync.');const reviewPatch=Object.fromEntries(Object.entries(reviewed).filter(([key,val])=>!sameResearchValue(job.baseReviewed[key],val)));tx.set(ref,{...data,ranks,reviewed:{...data.reviewed,...reviewPatch},updatedAt:new Date().toISOString()})});if(job.epoch!==hqStorageEpoch)return;job.base=ranks;job.baseReviewed=reviewed;if(!sameResearchValue(job.desired,ranks)){job.busy=false;job.timer=setTimeout(()=>hq530SavePartnerJob(job),0);return}status('✓ Her rankings saved');}
- catch(e){if(job.epoch!==hqStorageEpoch)return;failed=true;other={...other,ranks:structuredClone(job.base)};hq530Nav.regular=null;status('⚠ Her rank NOT saved: '+e.message,true);try{const snap=await getDocFromServer(personalRef(job.uid));if(snap.exists())other=snap.data()}catch{}alert('Her rank change was not saved. '+e.message)}
- finally{job.busy=false;if(job.epoch===hqStorageEpoch&&(failed||sameResearchValue(job.desired,ranks))){hq530PartnerJob=null;couchSavePending=Math.max(0,couchSavePending-1);hq530ScheduleRender()}}}
+function hq530QueueDreamRank(uid,id,proposed,exactMap,exactAnchors){
+ let job=hq530DreamJobs.get(uid);
+ if(!job){const base=structuredClone(hq647RankPair(dreamState.ranks?.[uid],dreamState.rankAnchors?.[uid]));job={uid,base,desired:base.ranks,desiredAnchors:base.anchors,busy:false,timer:null,epoch:hqStorageEpoch,activity:new Set()};hq530DreamJobs.set(uid,job)}
+ job.desired=exactMap;job.desiredAnchors=exactAnchors;clearTimeout(job.timer);dreamBusy=true;status('Saving DREAM BIG rankings…');if(!job.busy)job.timer=setTimeout(()=>hq530SaveDreamJob(job),350);
+}
+async function hq530SaveDreamJob(job){
+ if(job.busy||job.epoch!==hqStorageEpoch||hq530DreamJobs.get(job.uid)!==job)return;
+ job.busy=true;const submitted=structuredClone(hq647RankPair(job.desired,job.desiredAnchors)),expected=structuredClone(job.base),uid=job.uid,at=new Date().toISOString(),activity=[...job.activity];
+ try{
+  await sdkRunTransaction(db,async tx=>{
+   const ref=hqStoreManifest('dream'),pr=personalRef(uid),[snap,ps]=await Promise.all([tx.get(ref),tx.get(pr)]);if(!ps.exists())throw Error('Personal review record unavailable.');if(!snap.exists())throw Error('DREAM BIG manifest missing.');
+   const m=snap.data();hqStorageValidateManifest(m,'dream');const previous=hq647RankPair(m.metadata.ranks?.[uid],m.metadata.rankAnchors?.[uid]);
+   if(!hq647SamePair(previous,expected)&&!hq647SamePair(previous,submitted))throw Error('Rankings changed in the cloud. Both versions protected.');
+   if(Object.keys(submitted.ranks).some(id=>!m.ids.includes(id)))throw Error('A property progressed during ranking. Refresh and retry.');
+   const committed={...m,revision:crypto.randomUUID(),metadata:{...m.metadata,ranks:{...(m.metadata.ranks||{}),[uid]:submitted.ranks},rankAnchors:{...(m.metadata.rankAnchors||{}),[uid]:submitted.anchors},updatedAt:at}};
+   if(hqStorageBytes(committed)+2048>HQ_PROPERTY_SAFE_BYTES)throw Error('Ranking manifest too large.');
+   tx.set(ref,committed);tx.update(pr,{reviewed:{...ps.data().reviewed,...Object.fromEntries(activity.map(id=>[id,true]))},updatedAt:at});
+  });
+  if(job.epoch!==hqStorageEpoch)return;hq647Ack('dream:'+uid,expected,submitted,at);
+  const account=uid===me.uid?mine:other;for(const id of activity){hq524MarkOwnerActivity(account,id);job.activity.delete(id)}
+  if(uid===me.uid)hqPersonalSynced={...hqPersonalSynced,reviewed:{...hqPersonalSynced.reviewed,...Object.fromEntries(activity.map(id=>[id,true]))}};
+  job.base=submitted;dreamState.ranks={...dreamState.ranks,[uid]:submitted.ranks};dreamState.rankAnchors={...(dreamState.rankAnchors||{}),[uid]:submitted.anchors};
+  if(hq647SamePair(hq647RankPair(job.desired,job.desiredAnchors),submitted)){hq530DreamJobs.delete(uid);status('✓ DREAM BIG rankings saved')}
+  else{job.timer=setTimeout(()=>hq530SaveDreamJob(job),0)}
+ }catch(e){
+  if(job.epoch!==hqStorageEpoch)return;hq647RetainConflict('dream:'+uid,hq647RankPair(job.desired,job.desiredAnchors));hq530DreamJobs.delete(uid);hq530Nav.dream=null;
+  status('⚠ DREAM BIG rank NOT saved: '+e.message,true);try{const latest=await sdkGetDocFromServer(hqStoreManifest('dream'));if(latest.exists()&&job.epoch===hqStorageEpoch){dreamState.ranks=latest.data().metadata.ranks||{};dreamState.rankAnchors=latest.data().metadata.rankAnchors||{}}}catch{}
+  alert('DREAM BIG rank change was not saved. Cloud ranks retained. Use Download unsaved ranking to recover pending edits. '+e.message);
+ }finally{job.busy=false;if(job.epoch===hqStorageEpoch){dreamBusy=hq530DreamJobs.size>0;hq530ScheduleRender()}}
+}
+function hq530QueuePartnerRanks(ranks,reviewed,anchors){
+ let job=hq530PartnerJob;
+ if(!job){job={base:structuredClone(hq647RankPair(other.ranks,other.rankAnchors)),baseReviewed:structuredClone(other.reviewed||{}),desired:ranks,desiredAnchors:anchors,reviewed,uid:partnerUid,epoch:hqStorageEpoch,busy:false,timer:null};hq530PartnerJob=job;couchSavePending++}
+ else{job.desired=ranks;job.desiredAnchors=anchors;job.reviewed=reviewed}
+ other={...other,ranks,rankAnchors:anchors,reviewed};clearTimeout(job.timer);status('Saving her ranks…');if(!job.busy)job.timer=setTimeout(()=>hq530SavePartnerJob(job),350);
+}
+async function hq530SavePartnerJob(job){
+ if(job.busy||job.epoch!==hqStorageEpoch||hq530PartnerJob!==job)return;
+ job.busy=true;const submitted=structuredClone(hq647RankPair(job.desired,job.desiredAnchors)),reviewed=structuredClone(job.reviewed),expected=structuredClone(job.base),at=new Date().toISOString();let failed=false;
+ try{
+  await runTransaction(db,async tx=>{const ref=personalRef(job.uid),snap=await tx.get(ref),data=snap.exists()?snap.data():{};const previous=hq647RankPair(data.ranks,data.rankAnchors);
+   if(!hq647SamePair(previous,expected)&&!hq647SamePair(previous,submitted))throw Error('Her rankings changed in the cloud. Both versions protected.');
+   const reviewPatch=Object.fromEntries(Object.entries(reviewed).filter(([key,val])=>!sameResearchValue(job.baseReviewed[key],val)));
+   tx.set(ref,{...data,ranks:submitted.ranks,rankAnchors:submitted.anchors,reviewed:{...data.reviewed,...reviewPatch},updatedAt:at});
+  });
+  if(job.epoch!==hqStorageEpoch)return;hq647Ack('regular:'+job.uid,expected,submitted,at);job.base=submitted;job.baseReviewed=reviewed;
+  if(!hq647SamePair(hq647RankPair(job.desired,job.desiredAnchors),submitted)){job.timer=setTimeout(()=>hq530SavePartnerJob(job),0);return}
+  status('✓ Her rankings saved');
+ }catch(e){
+  if(job.epoch!==hqStorageEpoch)return;failed=true;hq647RetainConflict('regular:'+job.uid,hq647RankPair(job.desired,job.desiredAnchors));other={...other,ranks:structuredClone(job.base.ranks),rankAnchors:structuredClone(job.base.anchors)};hq530Nav.regular=null;
+  status('⚠ Her rank NOT saved: '+e.message,true);try{const snap=await getDocFromServer(personalRef(job.uid));if(snap.exists()&&job.epoch===hqStorageEpoch)other=snap.data()}catch{}
+  alert('Her rank change was not saved. Use Download unsaved ranking to recover pending edits. '+e.message);
+ }finally{
+  job.busy=false;if(job.epoch===hqStorageEpoch&&(failed||hq647SamePair(hq647RankPair(job.desired,job.desiredAnchors),submitted))){hq530PartnerJob=null;couchSavePending=Math.max(0,couchSavePending-1);hq530ScheduleRender()}
+ }
+}
+
 // Use the same navigation controller for both pages and both local users. Direct details editing remains in place.
 const hq530SetRankOriginal=setRank;setRank=function(id,value){hq530BeginRankNav('regular',id,rankOf(hqRankAccount(),id)!==null,value!=='');hq530ExplicitRank++;try{return hq530SetRankOriginal(id,value)}finally{hq530ExplicitRank--;hq530FinishRankNav()}};
 const hq530NudgeRankOriginal=nudgeRank;nudgeRank=function(id,direction){hq530BeginRankNav('regular',id,rankOf(hqRankAccount(),id)!==null,true);hq530ExplicitRank++;try{return hq530NudgeRankOriginal(id,direction)}finally{hq530ExplicitRank--;hq530FinishRankNav()}};
