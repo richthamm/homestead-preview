@@ -3272,13 +3272,14 @@ function hqStorageData(data,store){
  if(!data||!Array.isArray(data.properties))throw Error('Missing property array in '+store);
  const ids=new Set();for(const p of data.properties){if(!p||!hqStorageId(p.id)||ids.has(p.id))throw Error('Invalid or duplicate ID in '+store);ids.add(p.id);hqCheckPropertySize(p);}
  const {properties,...metadata}=data;
- const allowed=store==='regular'?['updatedAt','migratedFrom','searchTerritoryJson']:['updatedAt','ranks'];
+ const allowed=store==='regular'?['updatedAt','migratedFrom','searchTerritoryJson']:['updatedAt','ranks','rankLayouts'];
  if(Object.keys(metadata).some(k=>!allowed.includes(k)))throw Error('Unrecognized '+store+' metadata; migration/write stopped to preserve it.');
  if(store==='dream'&&(!metadata.ranks||typeof metadata.ranks!=='object'||Array.isArray(metadata.ranks)))throw Error('DREAM BIG rank maps missing.');
  if(hqStorageBytes(metadata)>500000)throw Error('Store metadata too large.');
  return {properties,metadata};
 }
 function hqStoragePlan(store,before,next,oldManifest=null){
+ if(store==='dream')next=hq647ReconcileDreamMembership(before,next);
  const {properties,metadata}=hqStorageData(next,store),prev=before?.properties||[],oldById=new Map(prev.map(p=>[p.id,p]));
  const revision=crypto.randomUUID(),versions=Object.create(null),writes=[];
  for(const p of properties){
@@ -3312,7 +3313,7 @@ async function hqStorageRead(ref,initialManifest=null){
   if(!cache.size&&missing.length>=24){try{hq530Perf.bulkReads++;const result=await getDocsFromServer(collection(db,'hqPropertyStores',store,'records'));hq530Perf.recordReads+=result.docs.length;const byId=new Map(result.docs.map(s=>[s.id,s]));for(const id of missing){const raw=byId.get(id)?.data();if(raw?.revision===m.versions[id])current.set(id,{revision:m.versions[id],p:hqStorageParseRecord(raw,id,m.versions[id])})}}catch(e){console.warn('Bulk property read unavailable; using exact record reads',e.message)}}
   const unresolved=missing.filter(id=>!current.has(id));
   try{for(let i=0;i<unresolved.length;i+=32){await Promise.all(unresolved.slice(i,i+32).map(async id=>{hq530Perf.recordReads++;const snap=await sdkGetDocFromServer(hqStoreRecord(store,id));const p=hqStorageParseRecord(snap.exists()?snap.data():null,id,m.versions[id]);current.set(id,{revision:m.versions[id],p});}));}}catch(e){failure=e;}
-  if(missing.length){hq530Perf.manifestReads++;const check=await sdkGetDocFromServer(hqStoreManifest(store));if(!check.exists())throw Error('Manifest disappeared: '+store);if(check.data().revision!==m.revision)continue;}
+  if(missing.length||store==='dream'){hq530Perf.manifestReads++;const check=await sdkGetDocFromServer(hqStoreManifest(store));if(!check.exists())throw Error('Manifest disappeared: '+store);if(check.data().revision!==m.revision)continue;}
   if(failure)throw failure;if(epoch!==hqStorageEpoch)throw Error('Account session changed.');
   const data={...m.metadata,properties:m.ids.map(id=>hqStorageClone(current.get(id).p))};
   // Existing cache records were validated at their immutable revision; only changed records require parsing. Full write validation still runs in hqStoragePlan.
@@ -3493,13 +3494,9 @@ async function hqSetCouchRating(pid,key,value){
  finally{couchSavePending=Math.max(0,couchSavePending-1);render()}
 }
 function hqWritePartnerRanks(ids){if(!hqJointEditing())return;const ranks={...(other.ranks||{})};for(const id of activeRankingIds())delete ranks[id];ids.forEach((id,i)=>ranks[id]=i+1);const reviewed={...(other.reviewed||{}),...Object.fromEntries(ids.map(id=>[id,true]))};hq530QueuePartnerRanks(ranks,reviewed);hq530ExplicitRank++;try{render()}finally{hq530ExplicitRank--}}
-function hqSetPartnerRank(id,value){if(!hqJointEditing()||!activeRankingIds().includes(id))return;const n=value===''?null:Number(value),ids=orderedFor(other).filter(x=>x!==id);if(n!==null&&(!Number.isInteger(n)||n<1||n>activeRankingIds().length)){alert('Enter a valid positive rank.');return}hq530BeginRankNav('regular',id,rankOf(other,id)!==null,n!==null);if(n!==null)ids.splice(Math.min(n-1,ids.length),0,id);hqWritePartnerRanks(ids);hq530FinishRankNav();}
-function hqNudgePartnerRank(id,dir){if(!hqJointEditing()||!activeRankingIds().includes(id))return;const ids=orderedFor(other),at=ids.indexOf(id),current=rankOf(other,id);hq530BeginRankNav('regular',id,current!==null,true);if(at<0){const used=new Set(ids.map(k=>rankOf(other,k)));let target=dir<0?1:activeRankingIds().length;while(used.has(target)&&target>=1&&target<=activeRankingIds().length)target+=dir<0?1:-1;const next={...(other.ranks||{}),[id]:target};hq530QueuePartnerRanks(next,{...(other.reviewed||{}),[id]:true});hq530ExplicitRank++;try{render()}finally{hq530ExplicitRank--};}else{const next=Math.max(0,Math.min(ids.length-1,at+dir));ids.splice(at,1);ids.splice(next,0,id);hqWritePartnerRanks(ids);}hq530FinishRankNav();}
-const sharedRef=doc(db,'shared','dashboard'),legacyRef=doc(db,'users',OWNER,'dashboard','main');
-const ratingsRef=uid=>doc(db,'wishlistRatings',uid);
-const personalRef=uid=>doc(db,'personal',uid),memberRef=uid=>doc(db,'members',uid),requestRef=uid=>doc(db,'requests',uid),invitationRef=email=>doc(db,'invitations',String(email||'').trim().toLowerCase());
-const researchCommentsRef=propertyId=>collection(db,'researchComments',propertyId,'comments');
-const rankOf=(obj,id)=>{let n=obj?.ranks?.[id];return Number.isInteger(n)&&n>0?n:null};
+function hqSetPartnerRank(id,value){return hq647ManualRank(id,false,'partner',value)}
+function hqNudgePartnerRank(id,dir){return hq647ApplyRank(id,false,'partner','arrow',dir)}
+const rankOf=(obj,id)=>{let n=hq647RegularRanks(obj)[id];return Number.isInteger(n)&&n>0?n:null};
 const notesOf=(obj,id)=>obj?.notes?.[id]||'';
 const hqClass=p=>['Favorite','Serious inquiry','Price Watch','HOLD'].includes(p.hqClassification)?p.hqClassification:'Watchlist';
 // Personal classifications live only in personal/{uid}. Legacy shared classification is
@@ -3541,7 +3538,7 @@ document.addEventListener('click',e=>{if(e.target?.closest?.('#migrateLegacyRich
 // Personal decision controls use a single delegated handler on cards and Details.
 document.addEventListener('change',e=>{const el=e.target;if(el?.matches?.('[data-personal-class]')){el.dataset.hq610Class=el.value;setPersonalClassification(el.dataset.personalClass,el.value,el.dataset.personalOwner)}});
 let partnerDecisionSaving=false;
-function orderedFor(account){const active=new Set(activeRankingIds());return Object.entries(account?.ranks||{}).filter(([id,n])=>active.has(id)&&Number.isInteger(Number(n))&&Number(n)>0).sort((a,b)=>Number(a[1])-Number(b[1])||a[0].localeCompare(b[0])).map(([id])=>id)}
+function orderedFor(account){const active=new Set(activeRankingIds());return Object.entries(hq647RegularRanks(account)).filter(([id,n])=>active.has(id)&&Number.isInteger(Number(n))&&Number(n)>0).sort((a,b)=>Number(a[1])-Number(b[1])||a[0].localeCompare(b[0])).map(([id])=>id)}
 function updatePersonalChoice(account,id,value){
  const before=personalClass(account,id);if(before===value)return false;
  account.classifications??={};account.reviewed??={};account.ranks??={};
@@ -3550,10 +3547,8 @@ function updatePersonalChoice(account,id,value){
  if(before==='Watchlist'&&value!=='Watchlist'&&value!=='HOLD'){
    const ranked=orderedFor(account).filter(x=>x!==id);
    const marked=ranked.filter(x=>personalClass(account,x)!=='Watchlist');
-   const unmarked=ranked.filter(x=>personalClass(account,x)==='Watchlist');
-   const newOrder=[...marked,id,...unmarked];
-   for(const key of activeRankingIds())delete account.ranks[key];
-   newOrder.forEach((key,index)=>account.ranks[key]=index+1);
+   const ids=activeRankingIds(),next=hq647PromoteChoice(account.ranks,ids,hq647RankLayout(account,ids),id,marked);
+   if(next){account.ranks=next.ranks;account.hq647RankLayout=next.layout;}
  }
  return true;
 }
@@ -3567,14 +3562,15 @@ async function setPersonalClassification(id,value,who){
  if(who!==(me.uid===OWNER?'Rich':'Tiffany')&&!editingPartner){status('You can only change your own decisions.',true);render();return}
  if(editingPartner){
   if(!partnerUid){status('Tiffany’s member account is not connected yet. Her decisions cannot be saved.',true);render();return}
-  if(partnerDecisionSaving){status('Waiting for Tiffany’s previous change to save.',true);render();return}
+  if(partnerDecisionSaving||hq530PartnerJob){status('Waiting for Tiffany’s previous change to save.',true);render();return}
   const next=structuredClone(other);
   if(!updatePersonalChoice(next,id,value))return;
   partnerDecisionSaving=true;
   try{
    // Update only decision fields. Never write Tiffany's notes or criterion flames.
-   await updateDoc(personalRef(partnerUid),{classifications:next.classifications,reviewed:next.reviewed,ranks:next.ranks,updatedAt:new Date().toISOString()});
-   other={...other,classifications:next.classifications,reviewed:next.reviewed,ranks:next.ranks};
+   const before=hq647PersonalState(other),after=hq647PersonalState(next);
+   await runTransaction(db,async tx=>{const ref=personalRef(partnerUid),snap=await tx.get(ref),data=snap.data()||{};if(!sameResearchValue(hq647PersonalState(data),before)&&!sameResearchValue(hq647PersonalState(data),after))throw Error('Her rank changed during classification; retry after sync.');tx.set(ref,{...data,classifications:{...data.classifications,[id]:value},reviewed:{...data.reviewed,[id]:true},ranks:next.ranks,...(next.hq647RankLayout?{hq647RankLayout:next.hq647RankLayout}:{}),updatedAt:new Date().toISOString()})});
+   hq647AckPersonal(partnerUid,before,after);other={...other,classifications:next.classifications,reviewed:next.reviewed,ranks:next.ranks,...(next.hq647RankLayout?{hq647RankLayout:next.hq647RankLayout}:{})};
    status('✓ Tiffany’s decision saved');renderAfterCardInteraction();
   }catch(err){status('⚠ Tiffany’s decision was NOT saved: '+err.message,true);render()}
   finally{partnerDecisionSaving=false}
@@ -4047,14 +4043,14 @@ function decodeSharedFromFirestore(properties){
 function hqEditingTextarea(){const el=document.activeElement;return !!(el&&el.isConnected&&el.matches('textarea:not([readonly]):not([disabled])'))}
 function scheduleHqSaveAfterEdit(){clearTimeout(saveTimer);if(ready&&(dirtyShared||dirtyMine))saveTimer=setTimeout(flush,1500)}
 let hqPersonalSynced={};
-function hqPersonalDiff(before,after){const patch={};for(const group of ['notes','ranks','reviewed','criterionFlames','classifications']){const prior=before?.[group]||{},next=after?.[group]||{};for(const key of new Set([...Object.keys(prior),...Object.keys(next)])){if(!sameResearchValue(prior[key],next[key])){(patch[group]??={})[key]=Object.hasOwn(next,key)?structuredClone(next[key]):null;}}}return patch;}
+function hqPersonalDiff(before,after){const patch={};for(const group of ['notes','ranks','reviewed','criterionFlames','classifications','hq647RankLayout']){const prior=before?.[group]||{},next=after?.[group]||{};for(const key of new Set([...Object.keys(prior),...Object.keys(next)])){if(!sameResearchValue(prior[key],next[key])){(patch[group]??={})[key]=Object.hasOwn(next,key)?structuredClone(next[key]):null;}}}return patch;}
 function queue(kind){if(!ready)return;if(kind==='shared')dirtyShared=true;else dirtyMine=true;status(hqEditingTextarea()?'Editing · save after leaving field':'Saving changes…');clearTimeout(saveTimer);if(!hqEditingTextarea())scheduleHqSaveAfterEdit()}
 document.addEventListener('focusout',e=>{if(e.target.matches?.('textarea:not([readonly]):not([disabled])'))setTimeout(()=>{if(!hqEditingTextarea()){scheduleHqSaveAfterEdit();hq530ApplyDeferredMain()}},0)},true);
-async function flush(){if(saveBusy||!ready)return;if(hqEditingTextarea()){clearTimeout(saveTimer);return;}saveBusy=true;let writeShared=dirtyShared,writeMine=dirtyMine;dirtyShared=false;dirtyMine=false;try{
+async function flush(){if(saveBusy||!ready)return;if(hqEditingTextarea()){clearTimeout(saveTimer);return;}saveBusy=true;let writeShared=dirtyShared,writeMine=dirtyMine,rankConflictRecovered=false;dirtyShared=false;dirtyMine=false;try{
  if(writeShared){let snapshot=encodeSharedForFirestore(shared);await setDoc(sharedRef,{properties:snapshot,updatedAt:new Date().toISOString()},{merge:true});}
- if(writeMine){const submitted=structuredClone(mine),rankBase=structuredClone(hqPersonalSynced?.ranks||{});const patch=hqPersonalDiff(hqPersonalSynced,submitted);if(Object.keys(patch).length){await runTransaction(db,async tx=>{const ref=personalRef(me.uid),snap=await tx.get(ref),current=snap.exists()?snap.data():{};if(patch.ranks&&!sameResearchValue(current.ranks||{},rankBase)){const err=Error('Rankings changed on another device; cloud ranks retained.');err.hqRankConflict=true;err.cloud=current;throw err;}for(const [group,items] of Object.entries(patch)){const merged={...(current[group]||{})};for(const [key,value] of Object.entries(items)){if(value===null)delete merged[key];else merged[key]=value;}current[group]=merged;}tx.set(ref,{...current,updatedAt:new Date().toISOString()});});hqPersonalSynced=submitted;}}
+ if(writeMine){const submitted=structuredClone(mine),rankStateBase=structuredClone(hq647PersonalState(hqPersonalSynced));const patch=hqPersonalDiff(hqPersonalSynced,submitted);if(Object.keys(patch).length){await runTransaction(db,async tx=>{const ref=personalRef(me.uid),snap=await tx.get(ref),current=snap.exists()?snap.data():{};if((patch.ranks||patch.hq647RankLayout)&&!sameResearchValue(hq647PersonalState(current),rankStateBase)&&!sameResearchValue(hq647PersonalState(current),hq647PersonalState(submitted))){const err=Error('Rankings changed on another device; cloud ranks retained.');err.hqRankConflict=true;err.cloud=current;throw err;}for(const [group,items] of Object.entries(patch)){const merged={...(current[group]||{})};for(const [key,value] of Object.entries(items)){if(value===null)delete merged[key];else merged[key]=value;}current[group]=merged;}tx.set(ref,{...current,updatedAt:new Date().toISOString()});});hq647AckPersonal(me.uid,rankStateBase,hq647PersonalState(submitted));hqPersonalSynced=submitted;}}
  status('✓ Cloud saved at '+new Date().toLocaleTimeString());
- }catch(e){if(writeShared)dirtyShared=true;if(writeMine)dirtyMine=true;if(e.hqRankConflict){mine={...mine,ranks:structuredClone(e.cloud.ranks||{})};hqPersonalSynced={...hqPersonalSynced,ranks:structuredClone(e.cloud.ranks||{})};hq530Nav.regular=null;alert('Your ranking conflicted with another device. Latest cloud ranks restored; other unsaved edits will still save.');}status('⚠ Save failed: '+e.message,true)}finally{saveBusy=false;hq530ApplyDeferredMain();if((dirtyShared||dirtyMine)&&ready&&!$('backupstatus').classList.contains('needsbackup'))scheduleHqSaveAfterEdit();else if(hqRenderDeferredWhileEditing&&!hqTextEditorActive()){hqRenderDeferredWhileEditing=false;render()}}}
+ }catch(e){if(writeShared)dirtyShared=true;if(writeMine)dirtyMine=true;if(e.hqRankConflict){rankConflictRecovered=true;hq647Conflict('regular',me.uid,mine.ranks,mine.hq647RankLayout,e.message);mine={...mine,ranks:structuredClone(e.cloud.ranks||{})};hqPersonalSynced={...hqPersonalSynced,ranks:structuredClone(e.cloud.ranks||{})};if(e.cloud.hq647RankLayout){mine.hq647RankLayout=structuredClone(e.cloud.hq647RankLayout);hqPersonalSynced.hq647RankLayout=structuredClone(e.cloud.hq647RankLayout)}else{delete mine.hq647RankLayout;delete hqPersonalSynced.hq647RankLayout}hq530Nav.regular=null;}status('⚠ Save failed: '+e.message,true)}finally{saveBusy=false;hq530ApplyDeferredMain();if((dirtyShared||dirtyMine)&&ready&&(rankConflictRecovered||!$('backupstatus').classList.contains('needsbackup')))scheduleHqSaveAfterEdit();else if(hqRenderDeferredWhileEditing&&!hqTextEditorActive()){hqRenderDeferredWhileEditing=false;render()}}}
 window.addEventListener('beforeunload',e=>{if(dirtyShared||dirtyMine||saveBusy||ratingsDirty||ratingsBusy||couchSavePending||hq530DreamJobs.size||hq530PartnerJob){e.preventDefault();e.returnValue=''}});
 async function requestAccess(user){try{await setDoc(requestRef(user.uid),{uid:user.uid,email:user.email||'',name:user.displayName||'',requestedAt:serverTimestamp()});gate('Access requested. Rich can approve your Google account. Please return after approval.','<button class="btn" id="pendingLogout">Sign out</button>');$('pendingLogout').onclick=()=>signOut(auth)}catch(e){gate('Request failed: '+e.message)}}
 // The invitation is created by the owner. The verified-email claim is enforced in Firestore rules.
@@ -4099,11 +4095,11 @@ async function migrate(){if(!confirm('Migrate from the OLD dashboard into Versio
  }catch(e){alert('Migration stopped: '+e.message+' Check Version 2 before retrying.')}}
 async function start(){if(!await hqStorageStart())return;let mref=memberRef(me.uid);listen(mref,snap=>{if(!snap.exists()||snap.data().active!==true){cleanup();gate('Your account is not approved. Request access from Rich.','<button class="btn primary" id="request">Request approval</button> <button class="btn" id="pendingLogout">Sign out</button>');$('request').onclick=()=>requestAccess(auth.currentUser);$('pendingLogout').onclick=()=>signOut(auth);return}member=snap.data();});
  listen(sharedRef,snap=>{hq528LoadZones(snap.data());if(!snap.metadata?.fromCache){try{const started=Number(sessionStorage.getItem('hq528ReloadStarted'));if(started){sessionStorage.removeItem('hq528ReloadStarted');const op=hq528Begin('Refresh Dashboard','Current cloud property records retrieved');op.start=started;hq528Stage(op,'Cloud records retrieved · dashboard refreshed');hq528End(op)}}catch{}}hq530ReceiveMain(snap);if(me.uid===OWNER&&!snap.exists()){status('No Version 2 properties found. Use Owner Tools → Data Protection → Emergency Data Restore if recovery is needed.',true)}else if(snap.metadata?.fromCache){status('⚠ Viewing locally cached property data; cloud connection not yet confirmed.',true)}else{status('✓ Cloud connected · '+shared.length+' properties loaded')};});
- listen(personalRef(me.uid),snap=>{if(!dirtyMine&&!saveBusy){mine=snap.exists()?snap.data():{notes:{},ranks:{},reviewed:{}};hqPersonalSynced=structuredClone(mine);hq530ScheduleRender()}});
+ const personalUid=me.uid;unsubs.push(sdkOnSnapshot(personalRef(personalUid),{includeMetadataChanges:true},snap=>{hq647ReceivePersonal(snap,personalUid,true)},e=>status('Personal sync error: '+e.message,true)));
  ratingsUnsub=onSnapshot(ratingsRef(me.uid),snap=>{
    if(!ratingsDirty&&!ratingsBusy){myRatings=snap.exists()?snap.data():{ratings:{}};myRatings.loaded=true;ratingsReady=true;hq530ScheduleRender();initializeOwnerRatings()}
  },e=>status('⚠ Personal ratings could not load: '+e.message,true));
- listen(query(collection(db,'members')),snap=>{let members=snap.docs.filter(d=>d.data().active===true);let partner=members.find(d=>d.id!==me.uid);let next=partner?.id||null;if(next!==partnerUid){partnerUid=next;if(window.otherUnsub)window.otherUnsub();if(partnerRatingsUnsub)partnerRatingsUnsub();partnerRatings={ratings:{}};other={};if(partnerUid){window.otherUnsub=onSnapshot(personalRef(partnerUid),s=>{hq530ReceivePartner(s.exists()?s.data():{notes:{},ranks:{},reviewed:{}})});partnerRatingsUnsub=onSnapshot(ratingsRef(partnerUid),snap=>{partnerRatings=snap.exists()?snap.data():{ratings:{}};partnerRatings.loaded=true;hq530ScheduleRender()},e=>status('Partner ratings sync error: '+e.message,true))}hq530ScheduleRender()}});
+ listen(query(collection(db,'members')),snap=>{let members=snap.docs.filter(d=>d.data().active===true);let partner=members.find(d=>d.id!==me.uid);let next=partner?.id||null;if(next!==partnerUid){partnerUid=next;if(window.otherUnsub)window.otherUnsub();if(partnerRatingsUnsub)partnerRatingsUnsub();partnerRatings={ratings:{}};other={};if(partnerUid){const linkedUid=partnerUid;window.otherUnsub=sdkOnSnapshot(personalRef(linkedUid),{includeMetadataChanges:true},s=>{hq647ReceivePersonal(s,linkedUid,false)},e=>status('Partner sync error: '+e.message,true));partnerRatingsUnsub=onSnapshot(ratingsRef(partnerUid),snap=>{partnerRatings=snap.exists()?snap.data():{ratings:{}};partnerRatings.loaded=true;hq530ScheduleRender()},e=>status('Partner ratings sync error: '+e.message,true))}hq530ScheduleRender()}});
  unsubs.push(onSnapshot(doc(db,'shared','assessmentConfig'),snapshot=>{if(snapshot.exists()&&!hq492EditorState){try{const config=snapshot.data();hq492ActiveSections=JSON.parse(JSON.stringify(config.sections));hq492ActiveRubrics=JSON.parse(JSON.stringify(config.rubrics));hq492RevisionVersion=config.version||1;hq527ActiveRules=hq527ValidateRules(config.financialRules||hq527DefaultRules);hq492ActivateConfiguration(config)}catch(e){console.warn('Assessment configuration could not load',e)}}},e=>console.warn('Assessment configuration not accessible',e.message)));
  ready=true;open();hqUpdateCouchUI();$('identity').textContent=(me.uid===OWNER?'Rich (owner)':'Tiffany (member)')+' · '+(me.email||'');$('sort').value=me.uid===OWNER?'rich':'tiffany';$('sortDirection').value='asc';if(me.uid===OWNER)showAdmin();render();}
 onAuthStateChanged(auth,async user=>{cleanup();$('admin').classList.add('hidden');if(window.otherUnsub){window.otherUnsub();window.otherUnsub=null}if(!user){gate('Sign in with Google to access your private homestead dashboard.','<button class="btn primary" id="googleLogin">Sign in with Google</button>');$('googleLogin').onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){gate('Sign-in failed: '+e.message,'<button class="btn primary" id="retry">Try again</button>');$('retry').onclick=()=>location.reload()}};return}
@@ -4141,51 +4137,8 @@ function writeOrderedRanks(ids){
  queue('mine');render();
 }
 let hq524RankActivityId=null;
-function setRank(id,value){
- hq524RankActivityId=id;
- const active=activeRankingIds(),max=active.length;
- if(!active.includes(id)){alert('Rank an active property; restore an archived property first.');return}
- const n=value===''?null:Number(value);
- if(n!==null&&(!Number.isInteger(n)||n<1||n>max)){alert('Choose a whole-number rank from 1 to '+max+', or clear it to unrank.');render();return}
- const ids=orderedRankedIds().filter(k=>k!==id);
- if(n!==null)ids.splice(Math.min(n-1,ids.length),0,id);
- writeOrderedRanks(ids);
-}
-function nudgeRank(id,direction){
- hq524RankActivityId=id;
- if(!activeRankingIds().includes(id))return;
- const ids=orderedRankedIds();
- const at=ids.indexOf(id);
- if(at<0){
-   // Unranked properties enter the nearest vacant slot in the chosen direction.
-   // Up: first unoccupied positive rank. Down: highest unoccupied rank
-   // within the total number of active properties. Do not displace others.
-   const occupied=new Set(ids.map(k=>Number(hqRankAccount().ranks?.[k])).filter(Number.isInteger));
-   const total=activeRankingIds().length;
-   let target;
-   if(direction==='up'){
-     target=1;
-     while(occupied.has(target)&&target<=total)target++;
-   }else{
-     target=total;
-     while(occupied.has(target)&&target>=1)target--;
-   }
-   if(target<1||target>total)return;
-   if(hqEditingTiffany()){const order=ids.slice();order.splice(Math.min(target-1,order.length),0,id);hqWritePartnerRanks(order);return}
-   mine.ranks??={};
-   mine.ranks[id]=target;
-   hq524MarkOwnerActivity(mine,id);hq524RankActivityId=null;
-   queue('mine');render();
-   return;
- }else{
-   // One step toward the next ranked property, not a numerical gap in old data.
-   const next=at+(direction==='up'?-1:1);
-   if(next<0||next>=ids.length){writeOrderedRanks(ids);return;}
-   ids.splice(at,1);
-   ids.splice(next,0,id);
- }
- writeOrderedRanks(ids);
-}
+function setRank(id,value){return hq647ManualRank(id,false,'own',value)}
+function nudgeRank(id,direction){return hq647ApplyRank(id,false,'own','arrow',direction==='up'?-1:1)}
 // Initial findings come from the 2026-11-04 research audit; they are NOT independent fact checks.
 // No alert is emitted merely because a normal MLS claim still needs inspection.
 const initialAlertFindings={
@@ -4840,7 +4793,7 @@ function hq530RenderBase(){if(!ready){hq541Paint();return;}hq541Paint();hq530Per
  });
 
  $('count').textContent=list.length+' showing · '+shared.filter(p=>p.decision==='Rejected').length+' rejected · '+shared.filter(p=>['Sold Archive','Manual Archive'].includes(p.decision)).length+' archived';
- const hq530CardsChanged=hq530InstallCards($('cards'),list.map(p=>p.id),list.map(p=>{let r=rankOf(mine,p.id),o=rankOf(other,p.id),c=combined(p.id),at=allTopicStats(p);return `<article data-rich-note="${esc(me.uid===OWNER?notesOf(mine,p.id):notesOf(other,p.id))}" data-tiffany-note="${esc(me.uid===OWNER?notesOf(other,p.id):notesOf(mine,p.id))}" class="card ${alertInfo(p)?'alert-'+alertInfo(p).level:''}"><div class="art ${!p.photoUrl?'aerial-art':''}">${p.dreamBigOrigin?'<span class="hq-dream-origin-badge">✦ DREAM BIG</span>':''}${hq54CardPhoto(p,"regular",()=>cardAerial(p))}${p.deepResearch?`<span class="hq-research-photo-flag" title="Flagged for research" aria-label="Flagged for research">🚩<span class="hq-research-flag-label">Research flagged</span></span>`:''}</div><div class="cardmain"><div class="property-overview"><div class="topline">${(p.groups||[]).filter(x=>!['Watchlist','Favorite','Serious inquiry','Price Watch','New discovery'].includes(x)).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}${p.decision&&p.decision!=='Active'?`<span class="statuspill ${p.decision==='Rejected'?'rejected':['Sold Archive','Manual Archive'].includes(p.decision)?'sold':'hold'}">${esc(p.decision)}</span>`:''}</div><div class="hq-address-status-row"><h3>${esc(p.address)}</h3>${personalClassControls(p)}</div><div class="city">${esc(p.city)}, Texas</div>${p.decision==='Sold Archive'?'<div class="hq-sold-banner">SOLD — OFF MARKET</div>':''}<div class="card-meta">${listingStatusLabel(p)}<button type="button" class="mini-chip hq495-days-button" data-hq-history-id="${esc(p.id)}" aria-label="Open dated listing history">${esc(ageClocks(p))} ▸</button>${p.priceReduced?'<span class="mini-chip">↓ Price reduced</span>':''}</div><div class="listingmeta">Listed: ${esc(listedOn(p)||'Unverified')} · Last verified: ${esc(verifiedDate(p)||'Unverified')}</div><div class="card-price-row"><div class="price">${money(p.price)}</div><span class="mini-chip hoa-chip ${hoaColorClass(p)}">${hoaSummary(p)}</span></div><div class="card-restrictions">${restrictionsSummary(p)}</div><div class="facts"><span>🌲 ${hq511Acreage(p.acres)} ac</span><span>⌂ ${fmt(p.beds)} bd / ${fmt(p.baths)} ba</span><span>${fmt(p.sqft)} sq ft</span></div>${p.features?.length?`<p class="note">${p.features.map(esc).join(' · ')}</p>`:''}${p.notes?`<p class="note">${esc(hq640BuyerSummary(p.notes))}</p><details class="hq640-evidence"><summary>Shared notes &amp; supporting research</summary><p class="note">${esc(p.notes)}</p></details>`:''}${p.risk?`<p class="risk">⚑ ${esc(p.risk)}</p>`:''}${p.decisionReason?`<p class="reason">Shared decision: ${esc(p.decisionReason)}</p>`:''}${alertBadge(p)}${hq637HistoryButton(p)}</div>${dualBars(at,p)}<button type="button" class="btn hq495-card-highlights" data-hq-highlights="${esc(p.id)}">🔥 HIGHLIGHTS 🔥</button><!--hq530-rank-start--><div class="rankgrid hq-card-rankgrid"><div class="rankbox hq-status-rankbox">Rich<strong>${me.uid===OWNER?(r?'#'+r:'—'):(o?'#'+o:'—')}</strong>${rankStatusBadge(richAccount(),p.id,'Rich')}</div><div class="rankbox hq-status-rankbox">Tiffany<strong>${me.uid===OWNER?(o?'#'+o:'—'):(r?'#'+r:'—')}</strong>${rankStatusBadge(tiffanyAccount(),p.id,'Tiffany')}</div><div class="rankbox">Combined<strong>${c===null?'—':'#'+c.toFixed(1)}</strong></div></div><div class="rankrow"><label for="rank-${esc(p.id)}">${hqEditingTiffany()?"Her rank":"My rank"}</label><input id="rank-${esc(p.id)}" class="rankinput" data-rank="${esc(p.id)}" type="number" min="1" max="${shared.length}" value="${rankOf(hqRankAccount(),p.id)??''}" placeholder="Unranked"><button class="btn rankbtn direction" data-nudge="${esc(p.id)}" data-dir="up" title="Unranked: next top rank; ranked: move higher">↑</button><button class="btn rankbtn direction" data-nudge="${esc(p.id)}" data-dir="down" title="Unranked: next bottom rank; ranked: move lower">↓</button><button class="btn rankbtn" data-unrank="${esc(p.id)}">Clear</button></div>${hqJointEditing()?`<div class="rankrow hq-joint-rank"><label>Her rank</label><input type="number" min="1" max="${shared.length}" data-couch-rank="${esc(p.id)}" value="${rankOf(other,p.id)??''}" placeholder="Unranked"><button class="btn" type="button" data-couch-rank-up="${esc(p.id)}">↑</button><button class="btn" type="button" data-couch-rank-down="${esc(p.id)}">↓</button><button class="btn" type="button" data-couch-rank-clear="${esc(p.id)}">Clear</button></div>`:''}<!--hq530-rank-end-->${false?`<div class="reviewrow"><span class="small ${richReviewed(p)&&tiffanyReviewed(p)?'review-complete':'review-waiting'}">${esc(reviewStatus(p))}</span><button class="btn" type="button" data-reviewed="${esc(p.id)}">${hasReviewed(mine,p.id)?'↩ Reopen my review':'✓ Mark as Reviewed'}</button>${hqJointEditing()?`<button class="btn hq-partner-reviewed" type="button" data-partner-reviewed="${esc(p.id)}">${hasReviewed(other,p.id)?'↩ Reopen Tiffany':'✓ Tiffany Reviewed'}</button>`:''}</div>`:''}<div class="card-evidence-box">
+ const hq530CardsChanged=hq530InstallCards($('cards'),list.map(p=>p.id),list.map(p=>{let r=rankOf(mine,p.id),o=rankOf(other,p.id),c=combined(p.id),at=allTopicStats(p);return `<article data-rich-note="${esc(me.uid===OWNER?notesOf(mine,p.id):notesOf(other,p.id))}" data-tiffany-note="${esc(me.uid===OWNER?notesOf(other,p.id):notesOf(mine,p.id))}" class="card ${alertInfo(p)?'alert-'+alertInfo(p).level:''}"><div class="art ${!p.photoUrl?'aerial-art':''}">${p.dreamBigOrigin?'<span class="hq-dream-origin-badge">✦ DREAM BIG</span>':''}${hq54CardPhoto(p,"regular",()=>cardAerial(p))}${p.deepResearch?`<span class="hq-research-photo-flag" title="Flagged for research" aria-label="Flagged for research">🚩<span class="hq-research-flag-label">Research flagged</span></span>`:''}</div><div class="cardmain"><div class="property-overview"><div class="topline">${(p.groups||[]).filter(x=>!['Watchlist','Favorite','Serious inquiry','Price Watch','New discovery'].includes(x)).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}${p.decision&&p.decision!=='Active'?`<span class="statuspill ${p.decision==='Rejected'?'rejected':['Sold Archive','Manual Archive'].includes(p.decision)?'sold':'hold'}">${esc(p.decision)}</span>`:''}</div><div class="hq-address-status-row"><h3>${esc(p.address)}</h3>${personalClassControls(p)}</div><div class="city">${esc(p.city)}, Texas</div>${p.decision==='Sold Archive'?'<div class="hq-sold-banner">SOLD — OFF MARKET</div>':''}<div class="card-meta">${listingStatusLabel(p)}<button type="button" class="mini-chip hq495-days-button" data-hq-history-id="${esc(p.id)}" aria-label="Open dated listing history">${esc(ageClocks(p))} ▸</button>${p.priceReduced?'<span class="mini-chip">↓ Price reduced</span>':''}</div><div class="listingmeta">Listed: ${esc(listedOn(p)||'Unverified')} · Last verified: ${esc(verifiedDate(p)||'Unverified')}</div><div class="card-price-row"><div class="price">${money(p.price)}</div><span class="mini-chip hoa-chip ${hoaColorClass(p)}">${hoaSummary(p)}</span></div><div class="card-restrictions">${restrictionsSummary(p)}</div><div class="facts"><span>🌲 ${hq511Acreage(p.acres)} ac</span><span>⌂ ${fmt(p.beds)} bd / ${fmt(p.baths)} ba</span><span>${fmt(p.sqft)} sq ft</span></div>${p.features?.length?`<p class="note">${p.features.map(esc).join(' · ')}</p>`:''}${p.notes?`<p class="note">${esc(hq640BuyerSummary(p.notes))}</p><details class="hq640-evidence"><summary>Shared notes &amp; supporting research</summary><p class="note">${esc(p.notes)}</p></details>`:''}${p.risk?`<p class="risk">⚑ ${esc(p.risk)}</p>`:''}${p.decisionReason?`<p class="reason">Shared decision: ${esc(p.decisionReason)}</p>`:''}${alertBadge(p)}${hq637HistoryButton(p)}</div>${dualBars(at,p)}<button type="button" class="btn hq495-card-highlights" data-hq-highlights="${esc(p.id)}">🔥 HIGHLIGHTS 🔥</button><!--hq530-rank-start--><div class="rankgrid hq-card-rankgrid"><div class="rankbox hq-status-rankbox">Rich<strong>${me.uid===OWNER?(r?'#'+r:'—'):(o?'#'+o:'—')}</strong>${rankStatusBadge(richAccount(),p.id,'Rich')}</div><div class="rankbox hq-status-rankbox">Tiffany<strong>${me.uid===OWNER?(o?'#'+o:'—'):(r?'#'+r:'—')}</strong>${rankStatusBadge(tiffanyAccount(),p.id,'Tiffany')}</div><div class="rankbox">Combined<strong>${c===null?'—':'#'+c.toFixed(1)}</strong></div></div><div class="rankrow"><label for="rank-${esc(p.id)}">${hqEditingTiffany()?"Her rank":"My rank"}</label><input id="rank-${esc(p.id)}" class="rankinput" data-rank="${esc(p.id)}" type="number" min="1" max="${shared.length}" value="${rankOf(hqRankAccount(),p.id)??''}" placeholder="Unranked"><button class="btn rankbtn direction" data-nudge="${esc(p.id)}" data-dir="up" title="Unranked: next top rank; ranked: move higher">↑</button><button class="btn rankbtn direction" data-nudge="${esc(p.id)}" data-dir="down" title="Unranked: next bottom rank; ranked: swap or cross the unranked gap">↓</button><button class="btn rankbtn" data-unrank="${esc(p.id)}">Clear</button></div>${hqJointEditing()?`<div class="rankrow hq-joint-rank"><label>Her rank</label><input type="number" min="1" max="${shared.length}" data-couch-rank="${esc(p.id)}" value="${rankOf(other,p.id)??''}" placeholder="Unranked"><button class="btn" type="button" data-couch-rank-up="${esc(p.id)}">↑</button><button class="btn" type="button" data-couch-rank-down="${esc(p.id)}">↓</button><button class="btn" type="button" data-couch-rank-clear="${esc(p.id)}">Clear</button></div>`:''}<!--hq530-rank-end-->${false?`<div class="reviewrow"><span class="small ${richReviewed(p)&&tiffanyReviewed(p)?'review-complete':'review-waiting'}">${esc(reviewStatus(p))}</span><button class="btn" type="button" data-reviewed="${esc(p.id)}">${hasReviewed(mine,p.id)?'↩ Reopen my review':'✓ Mark as Reviewed'}</button>${hqJointEditing()?`<button class="btn hq-partner-reviewed" type="button" data-partner-reviewed="${esc(p.id)}">${hasReviewed(other,p.id)?'↩ Reopen Tiffany':'✓ Tiffany Reviewed'}</button>`:''}</div>`:''}<div class="card-evidence-box">
   <div class="card-evidence-controls">
     <button type="button" class="card-evidence-toggle" data-card-evidence="${esc(p.id)}:wishlist" aria-expanded="${openCardEvidence.has(p.id+':wishlist')?'true':'false'}" aria-controls="card-wishlist-${esc(p.id)}">⚔️ Master Grades</button>
   </div>
@@ -7241,9 +7194,9 @@ function renderDreamPreview(){
  root.querySelectorAll('[data-dream-reviewed]').forEach(b=>b.onclick=()=>hqDreamMarkReviewed(b.dataset.dreamReviewed));
  root.querySelectorAll('[data-dream-gallery]').forEach(b=>b.onclick=()=>{const p=hqDreamAnyProperty(b.dataset.dreamGallery);if(p)hqOpenGallery(p)});
  root.querySelectorAll('[data-dream-rank-input]').forEach(b=>b.onchange=()=>setDreamRank(b.dataset.dreamRankInput,b.value));
- root.querySelectorAll('[data-dream-rank-step]').forEach(b=>b.onclick=()=>{const id=b.dataset.dreamRankStep,current=dreamRank(id,me?.uid),size=hqDreamCombinedProperties().filter(p=>dreamRank(p.id,me?.uid)!==null).length;setDreamRank(id,b.dataset.step==='-1'?(current===null?dreamNextFreeRank(me?.uid):Math.max(1,current-1)):(current===null?size+1:Math.min(size,current+1)))});
+ root.querySelectorAll('[data-dream-rank-step]').forEach(b=>b.onclick=()=>hq647ApplyRank(b.dataset.dreamRankStep,true,'own','arrow',b.dataset.step==='-1'?-1:1));
  root.querySelectorAll('[data-dream-partner-rank]').forEach(el=>el.onchange=()=>setDreamRank(el.dataset.dreamPartnerRank,el.value,partnerUid));
- root.querySelectorAll('[data-dream-partner-step]').forEach(b=>b.onclick=()=>{const id=b.dataset.dreamPartnerStep,current=dreamRank(id,partnerUid),size=hqDreamCombinedProperties().filter(p=>dreamRank(p.id,partnerUid)!==null).length;setDreamRank(id,b.dataset.step==='-1'?(current===null?dreamNextFreeRank(partnerUid):Math.max(1,current-1)):(current===null?size+1:Math.min(size,current+1)),partnerUid)});
+ root.querySelectorAll('[data-dream-partner-step]').forEach(b=>b.onclick=()=>hq647ApplyRank(b.dataset.dreamPartnerStep,true,'partner','arrow',b.dataset.step==='-1'?-1:1));
  root.querySelectorAll('[data-dream-partner-clear]').forEach(b=>b.onclick=()=>setDreamRank(b.dataset.dreamPartnerClear,null,partnerUid));
  root.querySelectorAll('[data-dream-rank-clear]').forEach(b=>b.onclick=()=>setDreamRank(b.dataset.dreamRankClear,null));
  root.querySelectorAll('[data-dream-facts]').forEach(b=>b.onclick=()=>{const p=hqDreamAnyProperty(b.dataset.dreamFacts);if(p)hq528OpenDreamAssessment(p)});
@@ -7256,14 +7209,9 @@ function renderDreamPreview(){
  hq528BindMasterGrades(root);
 }
 function setDreamRank(id,provided,uidOverride){
- if(!ready||!dreamLoaded||(dreamBusy&&!hq530DreamJobs.size))return;
  if(uidOverride&&(me?.uid!==OWNER||!hqJointEditing()||uidOverride!==partnerUid))return;
- const uid=uidOverride||me.uid,old=dreamRank(id,uid);if(!hqDreamCombinedProperties().some(p=>p.id===id))return;
- const answer=provided!==undefined?(provided===null?'':String(provided)):prompt('DREAM BIG rank (blank to clear):',old||'');if(answer===null)return;
- const proposed=String(answer).trim()===''?null:Number(answer);if(proposed!==null&&(!Number.isInteger(proposed)||proposed<1||proposed>999)){alert('Enter a whole-number rank between 1 and 999.');return;}
- hq530BeginRankNav('dream',id,old!==null,proposed!==null);
- hq530QueueDreamRank(uid,id,proposed);hq530DreamJobs.get(uid)?.activity?.add(id);
- hq530ExplicitRank++;try{renderDreamPreview()}finally{hq530ExplicitRank--;hq530FinishRankNav()}
+ const uid=uidOverride||me?.uid,answer=provided!==undefined?(provided===null?'':String(provided)):prompt('DREAM BIG rank (blank to clear):',dreamRank(id,uid)||'');if(answer===null)return;
+ return hq647ManualRank(id,true,uidOverride?'partner':'own',answer);
 }
 function validateDreamFile(d){if(d?.format!=='homestead-dream-big-research-v1'||d.collection!=='DREAM BIG'||!Array.isArray(d.properties))throw Error('Expected an original homestead-dream-big-research-v1 file.');if(d.properties.length>100)throw Error('Import limited to 100 properties.');const seen=new Set();for(const p of d.properties){if(!p.id||!p.address||!p.city||!/^https:\/\//.test(p.url||''))throw Error('Missing ID, address, city or HTTPS listing URL.');if(seen.has(p.id))throw Error('Duplicate ID in file: '+p.id);seen.add(p.id);hq637ValidateRisks(p.purchaseRisks);hq638ValidateAlertIssues(p.researchAlert);hq638ValidateSupplement(p.drSupplemental);if(p.drSupplemental?.length)throw Error('Supplementary DR belongs to an existing property, not a new DREAM BIG discovery.')}return d.properties;}
 async function importDreamFile(file){if(hq542Busy(hq542GalleryLocks))return;const __hq528Operation=hq528Begin("DREAM BIG research import","Reading and validating file");try{if(!dreamLoaded){alert('DREAM BIG cloud has not finished its initial read. '+(dreamCloudError?'Cloud error ['+(dreamCloudError.code||'unknown')+']: '+dreamCloudError.message:'Wait for the DREAM BIG cloud status to say synced, then retry.'));return}if(me?.uid!==OWNER){alert('Only Rich can import DREAM BIG research.');return}if(file.size>2000000){alert('DREAM BIG file exceeds 2MB.');return}try{const data=JSON.parse(await file.text()),incoming=validateDreamFile(data);const existing=new Set(dreamState.properties.map(p=>p.id));const fresh=incoming.filter(p=>!existing.has(p.id));const regular=new Set(shared.map(p=>(p.url||'').toLowerCase()));const collisions=fresh.filter(p=>regular.has((p.url||'').toLowerCase()));if(collisions.length)throw Error('Already in regular HQ: '+collisions.map(p=>p.address).join(', '));if(!await hq545Confirm(__hq528Operation,`Import ${fresh.length} new DREAM BIG candidates? ${incoming.length-fresh.length} existing DREAM BIG records will remain unchanged. Regular HQ properties and both rankings will be untouched.${fresh.filter(p=>p.purchaseRisks?.length).map(p=>'\n\n'+p.address+'\n'+hq637RiskPreview(p.purchaseRisks)).join('')}`))return;
@@ -7282,24 +7230,17 @@ async function rejectDream(id){
   const preservedDreamRanks=Object.fromEntries(Object.entries(d.ranks||{}).map(([uid,map])=>[uid,map?.[id]??null]).filter(([,rank])=>Number.isInteger(rank)&&rank>0));
   const archived={...target,dreamBigRanks:preservedDreamRanks,groups:['Watchlist'],decision:'Rejected',decisionReason:'Rejected from DREAM BIG',status:target.status||'Unverified',gradeEvidence:Array.isArray(target.gradeEvidence)?target.gradeEvidence:[],researchSource:'DREAM BIG preliminary assessment',dreamBigOrigin:true,dreamBigPendingResearch:false,dreamBigRejectedAt:new Date().toISOString()};
   tx.set(sharedRef,{...main,properties:[...(main.properties||[]),...encodeSharedForFirestore([archived])],updatedAt:new Date().toISOString()});
-  const ranks={};for(const [uid,mapping]of Object.entries(d.ranks||{})){const order=Object.entries(mapping).filter(([key])=>key!==id).sort((a,b)=>a[1]-b[1]);ranks[uid]=Object.fromEntries(order.map(([key],i)=>[key,i+1]))}
+  const ranks={};for(const [uid,mapping]of Object.entries(d.ranks||{})){ranks[uid]=Object.fromEntries(Object.entries(mapping||{}).filter(([key])=>key!==id))}
   tx.set(dreamRef,{...d,properties:d.properties.filter(x=>x.id!==id),ranks,updatedAt:new Date().toISOString()});
  });}catch(e){alert('Could not reject DREAM BIG property; no changes saved: '+e.message)}finally{dreamBusy=false}
 }
 async function promoteDream(id){if(me?.uid!==OWNER||dreamBusy)return;const p=dreamState.properties.find(x=>x.id===id);if(!p)return;if(!confirm('Move '+p.address+' into regular HQ New Discoveries? This will remove it from DREAM BIG and its independent ranking.'))return;
- if(saveBusy||dirtyShared||dirtyMine){alert('Wait for pending HQ changes to save first.');return}dreamBusy=true;try{await runTransaction(db,async tx=>{const [mainSnap,dreamSnap]=await Promise.all([tx.get(sharedRef),tx.get(dreamRef)]);const main=mainSnap.exists()?mainSnap.data():{properties:[]},d=dreamSnap.exists()?dreamSnap.data():{properties:[],ranks:{}};const target=d.properties?.find(x=>x.id===id);if(!target)throw Error('Candidate was already moved or deleted.');if((main.properties||[]).some(x=>x.id===id||(x.url&&x.url===target.url)))throw Error('Already present in regular HQ.');const preservedDreamRanks=Object.fromEntries(Object.entries(d.ranks||{}).map(([uid,map])=>[uid,map?.[id]??null]).filter(([,rank])=>Number.isInteger(rank)&&rank>0));const newProperty={...target,dreamBigRanks:preservedDreamRanks,groups:['Watchlist','New discovery'],decision:'Active',status:target.status||'Unverified',gradeEvidence:Array.isArray(target.gradeEvidence)?target.gradeEvidence:[],researchSource:'DREAM BIG promotion',dreamBigOrigin:true,dreamBigPendingResearch:true,dreamBigPromotedAt:new Date().toISOString(),hqAddedAt:new Date().toISOString(),researchLastChecked:target.researchLastChecked||new Date().toISOString()};tx.set(sharedRef,{...main,properties:[...(main.properties||[]),...encodeSharedForFirestore([newProperty])],updatedAt:new Date().toISOString()});const ranks={};for(const [uid,mapping]of Object.entries(d.ranks||{})){const order=Object.entries(mapping).filter(([key])=>key!==id).sort((a,b)=>a[1]-b[1]);ranks[uid]=Object.fromEntries(order.map(([key],i)=>[key,i+1]))}tx.set(dreamRef,{...d,properties:d.properties.filter(x=>x.id!==id),ranks,updatedAt:new Date().toISOString()})});setTimeout(()=>hqOpenPendingDreamQueue(),400);}catch(e){alert('Promotion failed; no records were moved: '+e.message)}finally{dreamBusy=false}}
+ if(saveBusy||dirtyShared||dirtyMine){alert('Wait for pending HQ changes to save first.');return}dreamBusy=true;try{await runTransaction(db,async tx=>{const [mainSnap,dreamSnap]=await Promise.all([tx.get(sharedRef),tx.get(dreamRef)]);const main=mainSnap.exists()?mainSnap.data():{properties:[]},d=dreamSnap.exists()?dreamSnap.data():{properties:[],ranks:{}};const target=d.properties?.find(x=>x.id===id);if(!target)throw Error('Candidate was already moved or deleted.');if((main.properties||[]).some(x=>x.id===id||(x.url&&x.url===target.url)))throw Error('Already present in regular HQ.');const preservedDreamRanks=Object.fromEntries(Object.entries(d.ranks||{}).map(([uid,map])=>[uid,map?.[id]??null]).filter(([,rank])=>Number.isInteger(rank)&&rank>0));const newProperty={...target,dreamBigRanks:preservedDreamRanks,groups:['Watchlist','New discovery'],decision:'Active',status:target.status||'Unverified',gradeEvidence:Array.isArray(target.gradeEvidence)?target.gradeEvidence:[],researchSource:'DREAM BIG promotion',dreamBigOrigin:true,dreamBigPendingResearch:true,dreamBigPromotedAt:new Date().toISOString(),hqAddedAt:new Date().toISOString(),researchLastChecked:target.researchLastChecked||new Date().toISOString()};tx.set(sharedRef,{...main,properties:[...(main.properties||[]),...encodeSharedForFirestore([newProperty])],updatedAt:new Date().toISOString()});const ranks={};for(const [uid,mapping]of Object.entries(d.ranks||{})){ranks[uid]=Object.fromEntries(Object.entries(mapping||{}).filter(([key])=>key!==id))}tx.set(dreamRef,{...d,properties:d.properties.filter(x=>x.id!==id),ranks,updatedAt:new Date().toISOString()})});setTimeout(()=>hqOpenPendingDreamQueue(),400);}catch(e){alert('Promotion failed; no records were moved: '+e.message)}finally{dreamBusy=false}}
 
 // v4.2: reversible transitions preserve the property record, photo gallery and
 // original per-user DREAM BIG positions. Only the transfer transaction writes.
 function hqRestoreDreamRankMaps(existing,record){
- const ranks=structuredClone(existing||{});
- for(const [uid,requested] of Object.entries(record?.dreamBigRanks||{})){
-  if(!Number.isInteger(requested)||requested<1)continue;
-  const order=Object.entries(ranks[uid]||{}).filter(([id,n])=>id!==record.id&&Number.isInteger(n)&&n>0).sort((a,b)=>a[1]-b[1]).map(([id])=>id);
-  order.splice(Math.min(requested-1,order.length),0,record.id);
-  ranks[uid]=Object.fromEntries(order.map((id,i)=>[id,i+1]));
- }
- return ranks;
+ const ranks=structuredClone(existing||{});for(const [uid,requested] of Object.entries(record?.dreamBigRanks||{})){if(!hq647Positive(requested))continue;(ranks[uid]??={})[record.id]=requested}return ranks;
 }
 async function hqReturnToDreamBig(id){
  if(me?.uid!==OWNER||dreamBusy)return;
@@ -8710,7 +8651,7 @@ async function hqFlagDreamForResearch(id){
    const now=new Date().toISOString();const record={...current,dreamBigOrigin:true,dreamBigRanks:oldRanks,deepResearch:true,groups:['Watchlist'],decision:'Active',hqAddedAt:current.hqAddedAt||now,dreamBigFlaggedAt:now,dreamBigPendingResearch:true,hqJourney:{...(current.hqJourney||{}),stage:'flagged',updatedAt:now,history:[...(current.hqJourney?.history||[]),{stage:'flagged',at:now,note:'Flagged for Deeper Research from DREAM BIG'}]}};
    const newShared=[...(main.properties||[]),...encodeSharedForFirestore([record])];const nextMain={...main,properties:newShared,updatedAt:now};
    nextMain.properties.forEach(hqCheckPropertySize);
-   const ranks={};for(const [uid,map] of Object.entries(dream.ranks||{})){const order=Object.entries(map||{}).filter(([key,n])=>key!==id&&Number.isInteger(n)&&n>0).sort((a,b)=>a[1]-b[1]);ranks[uid]=Object.fromEntries(order.map(([key],i)=>[key,i+1]));}
+   const ranks={};for(const [uid,map] of Object.entries(dream.ranks||{})){ranks[uid]=Object.fromEntries(Object.entries(map||{}).filter(([key])=>key!==id));}
    tx.set(sharedRef,nextMain);tx.set(dreamRef,{...dream,properties:(dream.properties||[]).filter(p=>p.id!==id),ranks,updatedAt:now});
   });
   dreamStatusText('✓ Candidate flagged for Deeper Research; original ID and listing details preserved.');
@@ -11404,9 +11345,9 @@ function hq530ScheduleRender(){if(!ready||hq530RenderFrame)return;hq530RenderFra
 function hq530ReceiveMain(snap){const data=snap.data();if(dirtyShared||saveBusy||hqTextEditorActive()){hq530DeferredMain=snap;return;}const rows=decodeSharedFromFirestore(data.properties||[]);hq541Compare(shared,rows,'Regular HQ');hqStorageMainBaseline=hqStorageNormalize(rows);if(!sameResearchValue(shared,rows)){shared=rows;hq530ScheduleRender();initializeOwnerRatings()}else hq530ScheduleRender();}
 function hq530ApplyDeferredMain(){if(!ready||dirtyShared||saveBusy||hqTextEditorActive()||!hq530DeferredMain)return;const snap=hq530DeferredMain;hq530DeferredMain=null; // If a shared save occurred after this deferred snapshot, refresh once against the server rather than apply stale data.
  hqStorageRefreshMain();}
-function hq530ReceivePartner(data){if(hq530PartnerJob){data={...data,ranks:other.ranks,reviewed:{...data.reviewed,...other.reviewed}};}if(!sameResearchValue(other,data)){other=data;hq530ScheduleRender()}}
-function hq530ReceiveDream(snap){const data=snap.data();data.properties=Array.isArray(data.properties)?data.properties:[];data.ranks=data.ranks||{};hq541Compare(dreamState.properties,data.properties,'DREAM BIG');dreamState=data;}
-function hq530ResetSession(){hq646PendingGVR=null;hq631DRCache.clear();hq541Stop=true;hq541Uid='';hq541Health={};hq541Updates=[];hq541Inventory=[];hq541PaintKey='';if($('hq541Updates'))$('hq541Updates').hidden=true;$('hq541Health')?.remove();if(hq530RenderFrame)cancelAnimationFrame(hq530RenderFrame);hq530RenderFrame=0;hq530DeferredMain=null;hq530Nav.regular=hq530Nav.dream=null;hq530NavIntent=null;for(const j of hq530DreamJobs.values())clearTimeout(j.timer);hq530DreamJobs.clear();if(hq530PartnerJob)clearTimeout(hq530PartnerJob.timer);hq530PartnerJob=null;if($('hq530RankNav'))$('hq530RankNav').hidden=true;dreamBusy=false;couchSavePending=0;hqGalleryCache.clear();hqGalleryLoading.clear();hq530GalleryFailed.clear();hq530GalleryBatch=null;hq530GalleryLoaded=false;}
+function hq530ReceivePartner(data){if(hq530PartnerJob){data={...data,ranks:other.ranks,hq647RankLayout:other.hq647RankLayout,reviewed:{...data.reviewed,...other.reviewed}};}if(!sameResearchValue(other,data)){other=data;hq530ScheduleRender()}}
+function hq530ReceiveDream(snap){if(hq647StaleDreamRevisions.has(snap.hqManifest?.revision))return;const data=snap.data();data.properties=Array.isArray(data.properties)?data.properties:[];data.ranks=data.ranks||{};hq541Compare(dreamState.properties,data.properties,'DREAM BIG');dreamState=data;}
+function hq530ResetSession(){hq647LegacyRegular.clear();hq647LegacyDream.clear();hq647PersonalAcks.clear();hq647PersonalTickets.clear();hq647StaleDreamRevisions.clear();hq647Recovery=[];$('hq647RankRecovery')?.remove();hq646PendingGVR=null;hq631DRCache.clear();hq541Stop=true;hq541Uid='';hq541Health={};hq541Updates=[];hq541Inventory=[];hq541PaintKey='';if($('hq541Updates'))$('hq541Updates').hidden=true;$('hq541Health')?.remove();if(hq530RenderFrame)cancelAnimationFrame(hq530RenderFrame);hq530RenderFrame=0;hq530DeferredMain=null;hq530Nav.regular=hq530Nav.dream=null;hq530NavIntent=null;for(const j of hq530DreamJobs.values())clearTimeout(j.timer);hq530DreamJobs.clear();if(hq530PartnerJob)clearTimeout(hq530PartnerJob.timer);hq530PartnerJob=null;if($('hq530RankNav'))$('hq530RankNav').hidden=true;dreamBusy=false;couchSavePending=0;hqGalleryCache.clear();hqGalleryLoading.clear();hq530GalleryFailed.clear();hq530GalleryBatch=null;hq530GalleryLoaded=false;}
 // Both active rank maps are independent from progression history. Transactions compare the latest
 // rank map for the edited account, preserve the other account and all unrelated manifest fields.
 // v6.4.7: durable independent two-stack ranking. Positive stored ranks remain compatible;
@@ -11501,34 +11442,77 @@ function hq647ReconcileDreamMembership(before,next){
  }
  return {...next,ranks,rankLayouts:layouts};
 }
-function hq530OrderedRankMap(ranks,ids,id,proposed){const valid=new Set(ids);const order=Object.entries(ranks||{}).filter(([key,n])=>valid.has(key)&&key!==id&&Number.isInteger(n)&&n>0).sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0])).map(([key])=>key);if(proposed!==null&&valid.has(id))order.splice(Math.min(proposed-1,order.length),0,id);return Object.fromEntries(order.map((key,i)=>[key,i+1]));}
-function hq530DreamRank(id,uid){if(!uid)return null;const ids=hq530Cycle?(hq530Cycle.dreamIds??=new Set(dreamState.properties.filter(p=>!hqIsArchived(p)).map(p=>p.id))):null;if(ids?!ids.has(id):!dreamState.properties.some(p=>p.id===id&&!hqIsArchived(p)))return null;const ranks=hq530DreamJobs.get(uid)?.desired||dreamState.ranks?.[uid]||{};const n=ranks[id];return Number.isInteger(n)&&n>0?n:null;}
-function hq645RankArrowMap(ranks,ids,id,dir){
- const active=new Set(ids),max=active.size;if(!active.has(id)||![-1,1].includes(dir))return null;
- const occupied=new Map();for(const [k,n] of Object.entries(ranks||{})){if(active.has(k)&&Number.isInteger(n)&&n>0){if(occupied.has(n))return null;occupied.set(n,k)}}
- const current=Number.isInteger(ranks?.[id])&&ranks[id]>0?ranks[id]:null;
- let target;
- if(current===null){target=dir<0?1:max;while(target>=1&&target<=max&&occupied.has(target))target+=dir<0?1:-1}
- else{target=current+dir;if(target<1||target>max)return null}
- if(target<1||target>max)return null;
- const next={...(ranks||{})},displaced=occupied.get(target);
- if(displaced){if(current===null)return null;next[displaced]=current}
- next[id]=target;return next;
+const hq647LegacyRegular=new Map(),hq647LegacyDream=new Map(),hq647PersonalAcks=new Map(),hq647PersonalTickets=new Map(),hq647StaleDreamRevisions=new Set();let hq647Recovery=[];
+function hq647LegacyLayout(cache,key,ranks,ids,persisted){
+ if(persisted?.version===1)return hq647RankLayout(ranks,ids,persisted);
+ const prev=cache.get(key);if(prev&&sameResearchValue(prev.ranks,ranks||{}))return prev.layout;
+ // Never treat a pre-load empty map as historical evidence.
+ const layout=hq647RankLayout(ranks,ids,prev&&Object.keys(prev.ranks).length?prev.layout:null);cache.set(key,{ranks:structuredClone(ranks||{}),layout});return layout;
 }
-function hq645NDRankArrow(p,isDream,who,dir){
- if(who==='partner'&&!hqJointEditing())return;
- if(isDream){
-  if(!ready||!dreamLoaded||(dreamBusy&&!hq530DreamJobs.size))return;
-  const uid=who==='partner'?partnerUid:me.uid,ids=hqDreamCombinedProperties().map(x=>x.id),ranks=hq530DreamJobs.get(uid)?.desired||dreamState.ranks?.[uid]||{};
-  const next=hq645RankArrowMap(ranks,ids,p.id,dir);if(!next)return;
-  hq530BeginRankNav('dream',p.id,dreamRank(p.id,uid)!==null,true);
-  hq530QueueDreamRank(uid,p.id,next[p.id],next);hq530DreamJobs.get(uid)?.activity?.add(p.id);
-  hq530ExplicitRank++;try{renderDreamPreview()}finally{hq530ExplicitRank--;hq530FinishRankNav()}return;
+function hq647RegularLayout(account,ids=activeRankingIds()){
+ const uid=account===mine?me?.uid:account===other?partnerUid:null;
+ return uid?hq647LegacyLayout(hq647LegacyRegular,uid,account?.ranks,ids,account?.hq647RankLayout):hq647RankLayout(account?.ranks,ids,account?.hq647RankLayout);
+}
+function hq647RegularRanks(account){
+ const calculate=()=>{const ids=activeRankingIds();return hq647RankProjection(account?.ranks,ids,hq647RegularLayout(account,ids)).ranks};
+ if(!hq530Cycle||!account||typeof account!=='object')return calculate();
+ const cache=hq530Cycle.rankRegular??=new WeakMap();if(!cache.has(account))cache.set(account,calculate());return cache.get(account);
+}
+function hq647DreamLayout(uid,ids=hqDreamCombinedProperties().map(p=>p.id)){
+ const job=hq530DreamJobs.get(uid),raw=job?.desired||dreamState.ranks?.[uid]||{};
+ return hq647LegacyLayout(hq647LegacyDream,uid,raw,ids,job?.desiredLayout||dreamState.rankLayouts?.[uid]);
+}
+function hq647DreamRanks(uid){
+ const calculate=()=>{const ids=hqDreamCombinedProperties().map(p=>p.id),raw=hq530DreamJobs.get(uid)?.desired||dreamState.ranks?.[uid]||{};return hq647RankProjection(raw,ids,hq647DreamLayout(uid,ids)).ranks};
+ if(!hq530Cycle)return calculate();const cache=hq530Cycle.rankDream??=new Map();if(!cache.has(uid))cache.set(uid,calculate());return cache.get(uid);
+}
+function hq647State(ranks,layout){return {ranks:ranks||{},layout:layout||null}}
+function hq647PersonalState(doc){return hq647State(doc?.ranks,doc?.hq647RankLayout)}
+function hq647AckPersonal(uid,before,after){if(!sameResearchValue(before,after))hq647PersonalAcks.set(uid,{before:structuredClone(before),after:structuredClone(after)})}
+function hq647Conflict(scope,uid,ranks,layout,message){
+ const item={scope,uid,ranks:structuredClone(ranks||{}),rankLayout:structuredClone(layout||null),reason:message,at:new Date().toISOString()};hq647Recovery.push(item);
+ let button=$('hq647RankRecovery');if(!button){button=document.createElement('button');button.id='hq647RankRecovery';button.type='button';button.className='btn';button.textContent='Export unsaved ranks';$('refreshDashboard')?.after(button)}
+ button.onclick=()=>downloadResearchJSON({format:'hq-rank-conflict-review-v1',changes:hq647Recovery},'HQ_Unsaved_Rank_Review.json');status('Rank save stopped: '+message+' · Export unsaved ranks to retain your changes.',true);
+}
+async function hq647ReceivePersonal(snap,uid,own){
+ if(!snap||snap.metadata?.fromCache||snap.metadata?.hasPendingWrites)return;
+ const ticket=(hq647PersonalTickets.get(uid)||0)+1,epoch=hqStorageEpoch;hq647PersonalTickets.set(uid,ticket);
+ let data=snap.exists()?snap.data():{notes:{},ranks:{},reviewed:{}};
+ const ack=hq647PersonalAcks.get(uid),incoming=hq647PersonalState(data);
+ if(ack&&sameResearchValue(incoming,ack.before)&&!sameResearchValue(incoming,ack.after)){
+  try{const latest=await sdkGetDocFromServer(personalRef(uid));if(!latest.exists())return;data=latest.data()}catch(err){status('Rank synchronization awaiting server confirmation.',true);return}
  }
- const partner=who==='partner',account=partner?other:mine,ids=activeRankingIds(),next=hq645RankArrowMap(account.ranks,ids,p.id,dir);if(!next)return;
- if(partner){hq530QueuePartnerRanks(next,{...(other.reviewed||{}),[p.id]:true});hq530ExplicitRank++;try{render()}finally{hq530ExplicitRank--}}
- else{mine.ranks=next;hq524MarkOwnerActivity(mine,p.id);queue('mine');render()}
+ if(epoch!==hqStorageEpoch||hq647PersonalTickets.get(uid)!==ticket||uid!==(own?me?.uid:partnerUid))return;
+ if(own){if(dirtyMine||saveBusy)return;mine=data;hqPersonalSynced=structuredClone(data);if(!mine.hq647RankLayout&&hqStorageMainBaseline&&Object.keys(mine.ranks||{}).length){const layout=hq647RegularLayout(mine);if((layout.top.length||layout.bottom.length)&&hq647RankProjection(mine.ranks,activeRankingIds(),layout).valid){mine={...mine,hq647RankLayout:layout};queue('mine')}}hq530ScheduleRender()}
+ else hq530ReceivePartner(data);
 }
+function hq647ApplyRank(id,isDream,who,command,value){
+ if(!ready||!me?.uid||who==='partner'&&!hqJointEditing())return false;
+ const partner=who==='partner',uid=partner?partnerUid:me.uid;
+ if(isDream){
+  if(!dreamLoaded||(dreamBusy&&!hq530DreamJobs.size))return false;
+  const ids=hqDreamCombinedProperties().map(p=>p.id),job=hq530DreamJobs.get(uid),raw=job?.desired||dreamState.ranks?.[uid]||{},layout=hq647DreamLayout(uid,ids),next=hq647RankEdit(raw,ids,layout,id,command,value);
+  if(!next){if(!hq647RankProjection(raw,ids,layout).valid)status('Legacy ranks need review; no existing order was changed.',true);return false}
+  hq530BeginRankNav('dream',id,dreamRank(id,uid)!==null,hq647Positive(next.ranks[id]));
+  hq530QueueDreamRank(uid,id,next.ranks[id]??null,next.ranks,next.layout);hq530DreamJobs.get(uid)?.activity?.add(id);
+  hq530ExplicitRank++;try{renderDreamPreview()}finally{hq530ExplicitRank--;hq530FinishRankNav()}return true;
+ }
+ if(partner&&partnerDecisionSaving)return false;
+ const account=partner?other:mine,ids=activeRankingIds(),layout=hq647RegularLayout(account,ids),next=hq647RankEdit(account.ranks||{},ids,layout,id,command,value);
+ if(!next){if(!hq647RankProjection(account.ranks,ids,layout).valid)status('Legacy ranks need review; no existing order was changed.',true);return false}
+ hq530BeginRankNav('regular',id,rankOf(account,id)!==null,hq647Positive(next.ranks[id]));
+ if(partner)hq530QueuePartnerRanks(next.ranks,{...(other.reviewed||{}),[id]:true},next.layout);
+ else{mine={...mine,ranks:next.ranks,hq647RankLayout:next.layout};hq524MarkOwnerActivity(mine,id);queue('mine')}
+ hq530ExplicitRank++;try{render()}finally{hq530ExplicitRank--;hq530FinishRankNav()}return true;
+}
+function hq647ManualRank(id,isDream,who,value){
+ const ids=isDream?hqDreamCombinedProperties().map(p=>p.id):activeRankingIds(),n=value===null||String(value).trim()===''?null:Number(value);
+ if(n!==null&&(!hq647Positive(n)||n>ids.length)){alert('Choose a whole-number rank from 1 to '+ids.length+', or clear to unrank.');return false}
+ return hq647ApplyRank(id,isDream,who,'set',n);
+}
+function hq530OrderedRankMap(ranks,ids,id,proposed){const valid=new Set(ids);const order=Object.entries(ranks||{}).filter(([key,n])=>valid.has(key)&&key!==id&&Number.isInteger(n)&&n>0).sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0])).map(([key])=>key);if(proposed!==null&&valid.has(id))order.splice(Math.min(proposed-1,order.length),0,id);return Object.fromEntries(order.map((key,i)=>[key,i+1]));}
+function hq530DreamRank(id,uid){if(!uid||!hqDreamCombinedProperties().some(p=>p.id===id))return null;const n=hq647DreamRanks(uid)[id];return hq647Positive(n)?n:null;}
+function hq645NDRankArrow(p,isDream,who,dir){return hq647ApplyRank(p.id,isDream,who,'arrow',dir)}
 function hq530QueueDreamRank(uid,id,proposed,exactMap=null){let job=hq530DreamJobs.get(uid);if(!job){const base=structuredClone(dreamState.ranks?.[uid]||{});job={uid,base,desired:base,busy:false,timer:null,epoch:hqStorageEpoch,activity:new Set()};hq530DreamJobs.set(uid,job)}job.desired=exactMap===null?hq530OrderedRankMap(job.desired,hqDreamCombinedProperties().map(p=>p.id),id,proposed):exactMap;clearTimeout(job.timer);dreamBusy=true;status('Saving DREAM BIG rankings…');if(!job.busy)job.timer=setTimeout(()=>hq530SaveDreamJob(job),250);}
 async function hq530SaveDreamJob(job){if(job.busy||job.epoch!==hqStorageEpoch)return;job.busy=true;const submitted=structuredClone(job.desired),expected=structuredClone(job.base),uid=job.uid;let committed;const activity=[...job.activity];
  try{await sdkRunTransaction(db,async tx=>{const ref=hqStoreManifest('dream'),pr=personalRef(uid),[snap,ps]=await Promise.all([tx.get(ref),tx.get(pr)]);if(!ps.exists())throw Error('Personal review record unavailable.');if(!snap.exists())throw Error('DREAM BIG manifest missing.');const m=snap.data();hqStorageValidateManifest(m,'dream');const previous=m.metadata.ranks?.[uid]||{};if(!sameResearchValue(previous,expected))throw Error('Rankings changed on another device. Your change was not applied; refresh and retry.');if(Object.keys(submitted).some(id=>!m.ids.includes(id)))throw Error('A property progressed during ranking. Refresh and retry.');const revision=crypto.randomUUID();committed={...m,revision,metadata:{...m.metadata,ranks:{...(m.metadata.ranks||{}),[uid]:submitted},updatedAt:new Date().toISOString()}};if(hqStorageBytes(committed)+2048>HQ_PROPERTY_SAFE_BYTES)throw Error('Ranking manifest too large.');tx.set(ref,committed);tx.update(pr,{reviewed:{...ps.data().reviewed,...Object.fromEntries(activity.map(id=>[id,true]))},updatedAt:new Date().toISOString()})});if(job.epoch!==hqStorageEpoch)return;const account=uid===me.uid?mine:other;for(const id of activity){hq524MarkOwnerActivity(account,id);job.activity.delete(id)}if(uid===me.uid)hqPersonalSynced={...hqPersonalSynced,reviewed:{...hqPersonalSynced.reviewed,...Object.fromEntries(activity.map(id=>[id,true]))}};job.base=submitted;dreamState.ranks={...dreamState.ranks,[uid]:submitted};if(sameResearchValue(job.desired,submitted)){hq530DreamJobs.delete(uid);status('✓ DREAM BIG rankings saved');}else{job.busy=false;job.timer=setTimeout(()=>hq530SaveDreamJob(job),0);return;}}
@@ -11539,8 +11523,6 @@ async function hq530SavePartnerJob(job){if(job.busy||job.epoch!==hqStorageEpoch)
  catch(e){if(job.epoch!==hqStorageEpoch)return;failed=true;other={...other,ranks:structuredClone(job.base)};hq530Nav.regular=null;status('⚠ Her rank NOT saved: '+e.message,true);try{const snap=await getDocFromServer(personalRef(job.uid));if(snap.exists())other=snap.data()}catch{}alert('Her rank change was not saved. '+e.message)}
  finally{job.busy=false;if(job.epoch===hqStorageEpoch&&(failed||sameResearchValue(job.desired,ranks))){hq530PartnerJob=null;couchSavePending=Math.max(0,couchSavePending-1);hq530ScheduleRender()}}}
 // Use the same navigation controller for both pages and both local users. Direct details editing remains in place.
-const hq530SetRankOriginal=setRank;setRank=function(id,value){hq530BeginRankNav('regular',id,rankOf(hqRankAccount(),id)!==null,value!=='');hq530ExplicitRank++;try{return hq530SetRankOriginal(id,value)}finally{hq530ExplicitRank--;hq530FinishRankNav()}};
-const hq530NudgeRankOriginal=nudgeRank;nudgeRank=function(id,direction){hq530BeginRankNav('regular',id,rankOf(hqRankAccount(),id)!==null,true);hq530ExplicitRank++;try{return hq530NudgeRankOriginal(id,direction)}finally{hq530ExplicitRank--;hq530FinishRankNav()}};
 const hq530FinalRender=render;render=function(){if(hqTextEditorActive()){hqRenderDeferredWhileEditing=true;return}return hq530WithCache(()=>{hq530FinalRender();hq600Apply('regular');hq532FinishPassive("regular");hq530NavUI()})};
 const hq530Switch=switchView;switchView=function(view){if(currentView==='details'&&view!=='details'&&openPropertyId!==null)hq553ReturnContext=null;hq530RememberView();const result=hq530Switch(view);hq530CleanupComments();hq530ChangedView();return result};
 const hq530Toggle=toggleDreamPreview;toggleDreamPreview=function(show){hq530RememberView();const result=hq530Toggle(show);hq530CleanupComments();hq530ChangedView();return result};
@@ -12209,12 +12191,12 @@ async function hq550Show(resume=null){
  if(session.browse){hq600DecorateViewer(dialog,session,p);hq528BindMasterGrades(dialog,dialog);}
  function paintRanks(){
  const ownRank=isDream?dreamRank(p.id,me.uid):rankOf(mine,p.id),partnerRank=isDream?dreamRank(p.id,partnerUid):rankOf(other,p.id),rich=me.uid===OWNER?ownRank:partnerRank,tiff=me.uid===OWNER?partnerRank:ownRank;
- const line=(who,val,partner)=>'<div class="rankrow hq552-rankrow '+(who==='Tiffany'?'hq-joint-rank hq552-tiffany':'hq552-rich')+(isDream?' hq552-dream':'')+'"><label>'+(partner?'Her rank':'My rank')+'</label><input class="rankinput" type="number" min="1" max="'+(isDream?999:activeRankingIds().length)+'" value="'+(val??'')+'" placeholder="Unranked" aria-label="'+who+' rank" data-qrankfield="'+(partner?'partner':'own')+'"><button type="button" class="btn rankbtn direction" data-q="up" data-qwho="'+(partner?'partner':'own')+'" title="'+(session.browse?'Unranked: next top rank; ranked: move higher':'Unranked: lowest vacant rank; ranked: move up one position')+'">↑</button><button type="button" class="btn rankbtn direction" data-q="down" data-qwho="'+(partner?'partner':'own')+'" title="Unranked: next bottom rank; ranked: move lower">↓</button><button type="button" class="btn rankbtn" data-q="clear" data-qwho="'+(partner?'partner':'own')+'">Clear</button>'+(isDream?'<span class="dream-rank '+who.toLowerCase()+'">'+who+' <strong>'+(val?'#'+val:'—')+'</strong></span>':'')+'</div>';
+ const line=(who,val,partner)=>'<div class="rankrow hq552-rankrow '+(who==='Tiffany'?'hq-joint-rank hq552-tiffany':'hq552-rich')+(isDream?' hq552-dream':'')+'"><label>'+(partner?'Her rank':'My rank')+'</label><input class="rankinput" type="number" min="1" max="'+(isDream?hqDreamCombinedProperties().length:activeRankingIds().length)+'" value="'+(val??'')+'" placeholder="Unranked" aria-label="'+who+' rank" data-qrankfield="'+(partner?'partner':'own')+'"><button type="button" class="btn rankbtn direction" data-q="up" data-qwho="'+(partner?'partner':'own')+'" title="'+(session.browse?'Unranked: next top rank; ranked: move higher':'Unranked: next top rank; ranked: swap or cross the unranked gap')+'">↑</button><button type="button" class="btn rankbtn direction" data-q="down" data-qwho="'+(partner?'partner':'own')+'" title="Unranked: next bottom rank; ranked: swap or cross the unranked gap">↓</button><button type="button" class="btn rankbtn" data-q="clear" data-qwho="'+(partner?'partner':'own')+'">Clear</button>'+(isDream?'<span class="dream-rank '+who.toLowerCase()+'">'+who+' <strong>'+(val?'#'+val:'—')+'</strong></span>':'')+'</div>';
  const panel=dialog.querySelector('[data-qrankpanel]');panel.innerHTML='<div class="rankgrid hq-card-rankgrid"><div class="rankbox hq-status-rankbox">Rich<strong>'+(rich?'#'+rich:'—')+'</strong>'+(!isDream?rankStatusBadge(richAccount(),p.id,'Rich'):'')+'</div><div class="rankbox hq-status-rankbox">Tiffany<strong>'+(tiff?'#'+tiff:'—')+'</strong>'+(!isDream?rankStatusBadge(tiffanyAccount(),p.id,'Tiffany'):'')+'</div><div class="rankbox">Combined<strong>'+(rich&&tiff?'#'+((rich+tiff)/2).toFixed(1):'—')+'</strong></div></div>'+(canRank?line(own,ownRank,false)+(hqJointEditing()?line(partner,partnerRank,true):''):'');
  }
  function changeRank(who,value,dir=0){
  if(!canRank||who==='partner'&&!hqJointEditing())return;
- if(!session.browse&&dir){hq645NDRankArrow(p,isDream,who,dir);paintRanks();return}
+ if(dir){hq645NDRankArrow(p,isDream,who,dir);paintRanks();if(session.browse)hq600Neighbors(dialog,session,p.id);return}
  if(isDream){const uid=who==='partner'?partnerUid:me.uid;const current=dreamRank(p.id,uid);if(dir)value=String(Math.max(1,Math.min(999,current?current+dir:dir<0?1:hqDreamCombinedProperties().length)));setDreamRank(p.id,value,who==='partner'?uid:undefined)}
  else if(dir){if(who==='partner')hqNudgePartnerRank(p.id,dir);else nudgeRank(p.id,dir<0?'up':'down')}
  else if(who==='partner')hqSetPartnerRank(p.id,value);else setRank(p.id,value);
