@@ -3541,7 +3541,7 @@ function personalClassSelect(id,account,who,editable){
  return '<div class="hq-personal-choice hq6412-person"><span class="hq-personal-name">'+esc(who)+'</span>'+['intent','preference'].map(axis=>'<label class="hq6412-axis"><span>'+ (axis==='intent'?'Intent':'Preference')+'</span><select data-personal-class="'+esc(id)+'" data-personal-owner="'+esc(who)+'" data-hq6412-axis="'+axis+'" data-hq610-class="'+esc(a[axis])+'" aria-label="'+esc(who+' '+axis)+'" '+(editable?'':'disabled title="Read only"')+'>'+hq6412Options(axis,a[axis])+'</select></label>').join('')+'</div>';
 }
 function rankStatusBadge(account,id,who){return hq6412Badges(account,id,who)}
-function personalClassControls(p){return `<div class="hq-personal-controls">${personalClassSelect(p.id,richAccount(),'Rich',me.uid===OWNER)}${personalClassSelect(p.id,tiffanyAccount(),'Tiffany',me.uid!==OWNER||couchMode)}</div>`}
+function personalClassControls(p){const editable=!hqIsArchived(p)&&hqProgressStage(p)==='worklist';return `<div class="hq-personal-controls">${personalClassSelect(p.id,richAccount(),'Rich',editable&&me.uid===OWNER)}${personalClassSelect(p.id,tiffanyAccount(),'Tiffany',editable&&(me.uid!==OWNER||couchMode))}</div>`}
 // The migration button is deliberately opt-in: no account data is changed by merely opening the preview.
 function legacyUnmigratedCount(){return me?.uid===OWNER?shared.filter(p=>hqClass(p)!=='Watchlist'&&!Object.prototype.hasOwnProperty.call(mine.classifications||{},p.id)).length:0}
 async function migrateLegacyRichStatuses(){
@@ -8566,7 +8566,7 @@ function hqNoteCollectionEntered(p,name){if(!p||!name)return;p.hqJourney??={};p.
 const hqPriorSetHQClassification=setHQClassification;
 setHQClassification=function(id,value){const p=shared.find(x=>x.id===id),before=p?.hqClassification;hqPriorSetHQClassification(id,value);if(p&&before!==p.hqClassification&&p.hqClassification===value)hqNoteCollectionEntered(p,value)};
 const hqPriorPersonalClass=setPersonalClassification;
-setPersonalClassification=async function(id,value,who,axis=null){return hqPriorPersonalClass(id,value,who,axis)};
+setPersonalClassification=async function(id,value,who,axis=null){const p=shared.find(x=>x.id===id),account=who==='Rich'?richAccount():tiffanyAccount(),a=axis||(hq6412Intents.some(x=>x[0]===value)?'intent':'preference'),before=hq6412Axes(account,id)[a];const ok=await hqPriorPersonalClass(id,value,who,a);if(ok&&p&&before!==value&&['Favorite','Serious inquiry','Price Watch','HOLD'].includes(value)&&hq6412Axes(who==='Rich'?richAccount():tiffanyAccount(),id)[a]===value)hqNoteCollectionEntered(p,value);return ok};
 // Preserve old DREAM BIG records as an independent dataset. Worklist provides a
 // read-through gallery of those candidates; promoting still uses the existing
 // guarded Dream Big → HQ transaction, never duplicate writes.
@@ -9460,7 +9460,7 @@ function hq6411CaptureOrigin(p,ranks=null,at=new Date().toISOString()){
  const dream=!!p.dreamBigOrigin||ranks!==null,valid=n=>Number.isInteger(n)&&n>0?n:null;
  const people={};
  for(const [who,account,uid] of [['Rich',richAccount(),OWNER],['Tiffany',tiffanyAccount(),me?.uid===OWNER?partnerUid:me?.uid]]){
-  if(!uid||!account)continue;
+  if(!uid||!account||!Object.keys(account).length)continue;
   const n=dream?valid((ranks||p.dreamBigRanks||{})[uid]):valid(rankOf(account,p.id));
   people[who]={rank:n,classification:personalClass(account,p.id),...hq6412Axes(account,p.id)};
  }
@@ -9529,6 +9529,7 @@ function hqDRChangePriority(id,desired){
 function hqDRPriorityCard(card,prop){
  const right=card.querySelector('.card-rank-column');if(!right)return;
  card.classList.add('hq-dr-priority-card');
+ card.querySelectorAll('.hq-personal-controls,.hq-class-row').forEach(el=>el.remove());
  // Remove *only* cloned card ranking UI. Personal rank data stays in the original
  // Worklists, and the Highlights and coverage/match progress bars stay intact.
  right.querySelectorAll(':scope > .rankgrid,:scope > .rankrow,:scope > .hq-card-rankgrid,:scope > .hq-joint-rank').forEach(el=>el.remove());
@@ -13712,7 +13713,7 @@ dialog.hq645-filter-dialog::backdrop{background:#000a}
  @media(max-width:680px){.hq64-page-transfers,.hq-stage-head>.hq-view-actions{width:100%;justify-content:flex-end!important}.hq64-page-transfers .btn,.hq-stage-head .hq-view-actions .btn{flex:0 1 auto;font-size:11px}#myPropertiesSection>.hq-view-header:has(>.hq64-page-transfers:not([hidden])){grid-template-columns:minmax(0,1fr)!important}}
  #hq546Dream>.actionline{flex-wrap:wrap}
  </style>
-<style id="hq6412-watchlist">.hq6412-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:5px 0}.hq6412-filters label{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12px}.hq6412-person{display:grid!important;grid-template-columns:minmax(0,1fr);gap:3px!important;min-width:0}.hq6412-axis{display:grid!important;grid-template-columns:minmax(0,1fr);gap:2px;font-size:10px;min-width:0}.hq6412-axis select{width:100%!important;min-width:0;max-width:100%;font-size:12px!important}.hq6412-badge{display:inline-flex;min-width:0;align-items:center}.hq6412-badge[data-hq6412-tone="Favorite"],.hq6412-badge[data-hq6412-tone="Love"],select[data-hq610-class="Love"]{color:#ff4fa3!important}.hq6412-badge[data-hq6412-tone="Price Watch"]{color:#42ec6a!important}.hq6412-badge[data-hq6412-tone="Serious inquiry"]{color:#ffc72c!important}.hq6412-badge[data-hq6412-tone="HOLD"]{color:#f0b76b!important}.hq6412-badge[data-hq6412-tone="Dislike"]{color:#ff8a8a!important}.hq6412-badge[data-hq6412-tone="Like"]{color:#b3e7ad!important}</style>
+<style id="hq6412-watchlist">#cards.hq600-compact>.card .hq-personal-controls>.hq6412-person,#cards.hq600-compact>.card .card-rank-column>.hq-personal-controls>.hq6412-person,#dreamBigPreview #dreamCards.hq600-compact>.dream-card>.hq607-classification>.hq6412-person,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic .dream-investment .hq6412-person,#propertyDetails .hq-detail-toolbar .detail-actions>.hq-personal-controls .hq6412-person,.hq550-review .hq6412-person,#cards>.card .hq6412-person{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto auto!important;height:auto!important;min-height:0!important;max-height:none!important;align-items:stretch!important;overflow:visible!important;white-space:normal!important}.hq6412-person .hq6412-axis{min-width:0;max-width:100%;width:100%}.hq6412-person .hq6412-axis select{box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important}.hq550-review .hq551-collection .hq-personal-controls{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.hq600-compact .hq600-meta{white-space:normal!important;overflow-wrap:anywhere}.hq6411-dr-origin .hq6412-badge{font-size:12px!important}.hq6412-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:5px 0}.hq6412-filters label{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12px}.hq6412-person{display:grid!important;grid-template-columns:minmax(0,1fr);gap:3px!important;min-width:0}.hq6412-axis{display:grid!important;grid-template-columns:minmax(0,1fr);gap:2px;font-size:10px;min-width:0}.hq6412-axis select{width:100%!important;min-width:0;max-width:100%;font-size:12px!important}.hq6412-badge{display:inline-flex;min-width:0;align-items:center}.hq6412-badge[data-hq6412-tone="Favorite"],.hq6412-badge[data-hq6412-tone="Love"],select[data-hq610-class="Love"]{color:#ff4fa3!important}.hq6412-badge[data-hq6412-tone="Price Watch"]{color:#42ec6a!important}.hq6412-badge[data-hq6412-tone="Serious inquiry"]{color:#ffc72c!important}.hq6412-badge[data-hq6412-tone="HOLD"]{color:#f0b76b!important}.hq6412-badge[data-hq6412-tone="Dislike"]{color:#ff8a8a!important}.hq6412-badge[data-hq6412-tone="Like"]{color:#b3e7ad!important}</style>
 <style id="hq6411-origin-garage">.hq6411-dr-origin{font-size:12px;line-height:1.4;overflow-wrap:anywhere;border:1px solid #4b6859;border-radius:7px;padding:6px;margin:5px 0}.hq6411-dr-origin small{color:#c2ccbf}.hq6411-garage{white-space:normal!important;overflow-wrap:anywhere;max-width:100%}.hq6411-dr-origin strong{display:block}</style>
 <style id="hq641-nd-quick-review">
 /* ND only: use existing information-column space; keep dialog and media dimensions unchanged. */
