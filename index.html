@@ -4277,13 +4277,13 @@ async function hq648SaveRegular(p,reason,mode){
    tx.set(sharedRef,{properties:data.properties.map(x=>x.id===p.id?next:x),updatedAt:at},{merge:true});return next;
   });
   if(epoch===hqStorageEpoch&&me?.uid===uid){
-   const decoded=decodeSharedFromFirestore([committed])[0];
+   const decoded=decodeSharedFromFirestore([structuredClone(committed)])[0];
    shared=shared.map(x=>x.id===p.id?decoded:x);
    if(hqStorageMainBaseline)hqStorageMainBaseline=hqStorageMainBaseline.map(x=>x.id===p.id?committed:x);
    status('✓ '+(mode==='edit'?'Archive reason saved':'Property archived'));
   }
  }finally{saveBusy=false;hq530ApplyDeferredMain();if(dirtyShared||dirtyMine)scheduleHqSaveAfterEdit()}
- if(epoch===hqStorageEpoch&&me?.uid===uid){await hqStorageRefreshMain();render();hq648RefreshArchiveModal();}
+ if(epoch===hqStorageEpoch&&me?.uid===uid){try{await hqStorageRefreshMain();render();hq648RefreshArchiveModal()}catch(e){status('Archive change saved; display will update when synchronized.',true)}}
 }
 function hq648RefreshArchiveModal(){
  const overlay=$('hqCollectionOverlay'),content=$('hqCollectionContents');if(!overlay||overlay.classList.contains('hidden')||content?.dataset.collectionKey!=='Archive')return;
@@ -7325,6 +7325,7 @@ async function rejectDream(id){
  if(me?.uid!==OWNER||dreamBusy)return;
  const p=dreamState.properties.find(x=>x.id===id);if(!p)return;
  return hq648Ask(p,'reject',async reason=>{
+ const epoch=hqStorageEpoch,uid=me?.uid;
  if(me?.uid!==OWNER||dreamBusy||saveBusy||couchSavePending)throw Error('Finish pending cloud saves, then retry.');
  if(dirtyShared||dirtyMine)await flush();
  if(saveBusy||dirtyShared||dirtyMine||dreamBusy||couchSavePending)throw Error('Pending changes have not saved. Retry after synchronization.');
@@ -7332,7 +7333,7 @@ async function rejectDream(id){
  try{await runTransaction(db,async tx=>{
   const [mainSnap,dreamSnap]=await Promise.all([tx.get(sharedRef),tx.get(dreamRef)]);
   const main=mainSnap.exists()?mainSnap.data():{properties:[]},d=dreamSnap.exists()?dreamSnap.data():{properties:[],ranks:{}};
-  const target=d.properties?.find(x=>x.id===id);if(!target)throw Error('Property is no longer in DREAM BIG.');
+  const target=d.properties?.find(x=>x.id===id);if(!target||hqIsArchived(target))throw Error('Property is no longer an active DREAM BIG candidate.');
   if((main.properties||[]).some(x=>x.id===id||(x.url&&x.url===target.url)))throw Error('Property already exists in HQ.');
   const preservedDreamRanks=Object.fromEntries(Object.entries(d.ranks||{}).map(([uid,map])=>[uid,map?.[id]??null]).filter(([,rank])=>Number.isInteger(rank)&&rank>0));
   const archived={...target,dreamBigRanks:preservedDreamRanks,groups:['Watchlist'],decision:'Rejected',decisionReason:reason,archiveEnteredAt:new Date().toISOString(),decisionDate:new Date().toISOString().slice(0,10),status:target.status||'Unverified',gradeEvidence:Array.isArray(target.gradeEvidence)?target.gradeEvidence:[],researchSource:'DREAM BIG preliminary assessment',dreamBigOrigin:true,dreamBigPendingResearch:false,dreamBigRejectedAt:new Date().toISOString()};
@@ -7340,8 +7341,9 @@ async function rejectDream(id){
   const ranks=hq647RemoveDreamRanks(d.ranks,id);
   tx.set(dreamRef,{...d,properties:d.properties.filter(x=>x.id!==id),ranks,updatedAt:new Date().toISOString()});
  });}finally{dreamBusy=false}
+ if(epoch!==hqStorageEpoch||me?.uid!==uid)return;
  status('✓ Property archived');
- try{const latest=await hqStorageRead(dreamRef);hq530ReceiveDream(latest);await hqStorageRefreshMain();render();hq648RefreshArchiveModal()}catch(e){status('Archive saved; display will update when synchronized.',true)}
+ try{const latest=await hqStorageRead(dreamRef);if(epoch===hqStorageEpoch&&me?.uid===uid){hq530ReceiveDream(latest);await hqStorageRefreshMain();render();hq648RefreshArchiveModal()}}catch(e){status('Archive saved; display will update when synchronized.',true)}
  });
 }
 async function promoteDream(id){if(me?.uid!==OWNER||dreamBusy)return;const p=dreamState.properties.find(x=>x.id===id);if(!p)return;if(!confirm('Move '+p.address+' into regular HQ New Discoveries? This will remove it from DREAM BIG and its independent ranking.'))return;
