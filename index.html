@@ -9887,7 +9887,11 @@ function hq6411CaptureOrigin(p,ranks=null,at=new Date().toISOString(),accountRow
   if(!knownRank&&!loaded)continue;
   const row={};
   if(knownRank)row.rank=hq654Rank(dream?(ranks!==null?ranks[uid]:dreamRank(p.id,uid)):rankOf(account,p.id));
-  if(loaded)row.preference=hq654Preference(account,p,who);
+  if(loaded){
+   row.preference=hq654Preference(account,p,who);
+   row.intent=hq6415StoredIntent(p,rows.find(x=>x[0]==='Rich')?.[1]);
+   row.classification=row.intent!=='Watchlist'?row.intent:row.preference==='Favorite'?'Favorite':'Watchlist';
+  }
   people[who]=row;
  }
  return {origin:dream?'DREAM BIG':'Regular HQ',at,people};
