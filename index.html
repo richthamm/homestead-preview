@@ -6026,6 +6026,7 @@ function hq6420SummaryChunks(p,raw){return hq6419Chunks(hq6420CleanSummary(raw))
 function hq6420RentalFiller(v){
  const x=String(v||'').trim().replace(/^[\s:;—–-]+|[.!?;\s]+$/g,'');
  if(!x)return true;
+ if(/\b(?:prohibited|not permitted|not allowed|forbidden|restriction(?:s)? apply|restricted to)\b/i.test(x))return false;
  if(/^(?:(?:unverified|not documented|unknown|unavailable|none|n\/a|not applicable|not established|not reported|not identified|not specified|not confirmed|no information|no income data)[\s,;:/—–.-]*)+$/i.test(x))return true;
  if(/(?:\bbut\b|\bhowever\b|\balthough\b|\bexcept\b|\bincludes?\b|\boffers?\b|\bwith\s+(?:an?|two|three|separate|existing|a\s+separate)\b|\bhas\s+(?:an?|two|three|separate|existing)\b)/i.test(x))return false;
  return /^(?:no (?:separate |additional |existing |documented |verified |known |established )*(?:rent(?:al|able)?|income|B&B|STR|guest (?:house|home|unit)|short[- ]term rent|separate residence)|(?:documented |verified |established )?(?:rental (?:income|history|operation|revenue|information|use)|income(?:\/history)?|rental income\/history|rental history|rental revenue|B&B operation)\b[^.!?]*\b(?:not (?:been )?(?:established|documented|verified|reported|identified|provided|available|confirmed|specified|disclosed)|unknown|unverified|unavailable)|do not interpret (?:this|that) as proof|(?:no|not) (?:publicly )?(?:documented|verified|identified|reported|established|available|confirmed)\b)/i.test(x);
@@ -12622,8 +12623,10 @@ function hq600Apply(kind){
   if(kind==='regular'){const b=card.querySelector('.hq495-card-highlights'),mg=card.querySelector('.card-evidence-box');if(b&&mg&&compact&&!b.hq619Origin){const marker=document.createComment('hq619 original highlights location');b.before(marker);b.hq619Origin=marker;b.classList.add('hq619-card-highlights');mg.before(b)}else if(b&&!compact&&b.hq619Origin){b.hq619Origin.replaceWith(b);delete b.hq619Origin;b.classList.remove('hq619-card-highlights')}}
   if(kind==='dream'){const p=hq528Property(card.dataset.hq530Card),b=card.querySelector('.hq-dream-highlight-bar');if(p&&b){b.disabled=!hq611HasHighlights(p);b.title=b.disabled?'No saved highlights yet':'View Rich and Tiffany highlights';}}
   if(kind==='dream'&&!compact)hq637Card(card,hq528Property(card.dataset.hq530Card),kind,false);
+  // Restore warnings before DREAM BIG removes the Classic left-column wrapper.
+  if(compact)hq6420PlaceWarnings(card,false);
   if(kind==='dream')hq646DreamClassic(card,!compact);
-  hq6420PlaceWarnings(card,!compact&&(kind==='dream'||currentView==='properties'));
+  if(!compact)hq6420PlaceWarnings(card,kind==='dream'||currentView==='properties');
   if(kind==='dream'){const notes=card.querySelector('.hq6418-db-notes'),p=hq528Property(card.dataset.hq530Card);if(notes&&p){const html=hq6418NoteDigest(p);if(notes.innerHTML!==html)notes.innerHTML=html;}}
  }
  if(!compact)return;
