@@ -3541,7 +3541,10 @@ function personalClassControls(p,includeIntent=true,classicWarnings=false){const
 function hq6419ClassicWarnings(p){
  const a=alertInfo(p),severity=hq637Severity(p),warning=hq637Warnings(p),history=severity?'':hq637HistoryButton(p),risk=hq6418Narrative(p.risk||'');
  if(!warning&&!history&&!risk)return '';
- return '<div class="hq6419-classic-warnings">'+warning+history+(risk?'<div class="hq6419-warning-text">⚑ '+esc(risk)+'</div>':'')+'</div>';
+ // Legacy free-text risk remains visible in the existing layouts; landscape Classic exposes it through a matching indicator.
+ const legacy=risk&&!severity?'<button type="button" class="hq637-mark hq637-risk caution hq-wren-legacy-risk" data-hq-wren-legacy-risk="'+esc(p.id)+'" aria-label="Saved risk note for '+esc(hq6425Address(p.address))+'">RISK</button>':'';
+ const indicators=legacy?(warning?warning.replace(/<\/span>$/,legacy+'</span>'):'<span class="hq637-stack hq-wren-legacy-only">'+legacy+'</span>'):warning;
+ return '<div class="hq6419-classic-warnings">'+indicators+history+(risk?'<div class="hq6419-warning-text">⚑ '+esc(risk)+'</div>':'')+'</div>';
 }
 function hq6419ClassicControls(p){return personalClassControls(p,true,true);}
 
@@ -4936,7 +4939,7 @@ function hq530RenderBase(){if(!ready){hq541Paint();return;}hq541Paint();hq530Per
 
  if(currentView==='properties'&&g==='all'&&hq6422PaintWork.regularFilter==='top'){const order=hq6422Top('regular').map(x=>x.p.id);list.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id))}
  $('count').textContent=list.length+' showing · '+shared.filter(p=>p.decision==='Rejected').length+' rejected · '+shared.filter(p=>['Sold Archive','Manual Archive'].includes(p.decision)).length+' archived';
- const hq530CardsChanged=hq530InstallCards($('cards'),list.map(p=>p.id),list.map(p=>{let r=rankOf(mine,p.id),o=rankOf(other,p.id),c=combined(p.id),at=allTopicStats(p);return `<article data-rich-note="${esc(me.uid===OWNER?notesOf(mine,p.id):notesOf(other,p.id))}" data-tiffany-note="${esc(me.uid===OWNER?notesOf(other,p.id):notesOf(mine,p.id))}" class="card ${alertInfo(p)?'alert-'+alertInfo(p).level:''}"><div class="art ${!p.photoUrl?'aerial-art':''}">${p.dreamBigOrigin?'<span class="hq-dream-origin-badge">✦ DREAM BIG</span>':''}${hq54CardPhoto(p,"regular",()=>cardAerial(p))}${p.deepResearch?`<span class="hq-research-photo-flag" title="Flagged for research" aria-label="Flagged for research">🚩<span class="hq-research-flag-label">Research flagged</span></span>`:''}</div><div class="cardmain"><div class="property-overview"><div class="topline">${(p.groups||[]).filter(x=>!['Watchlist','Favorite','Serious inquiry','Price Watch','New discovery'].includes(x)).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}${p.decision&&p.decision!=='Active'?`<span class="statuspill ${p.decision==='Rejected'?'rejected':['Sold Archive','Manual Archive'].includes(p.decision)?'sold':'hold'}">${esc(p.decision)}</span>`:''}</div><div class="hq-address-status-row hq6415-address hq6423-classic-address"><h3>${esc(hq6425Address(p.address))}</h3>${listingStatusLabel(p)}${listedOn(p)?`<span class="mini-chip">Listed: ${esc(listedOn(p))}</span>`:""}</div>${hq648ReasonMarkup(p)}<div class="city">${esc(p.city)}, Texas</div>${p.decision==='Sold Archive'?'<div class="hq-sold-banner">SOLD — OFF MARKET</div>':''}<div class="card-meta"><button type="button" class="mini-chip hq495-days-button" data-hq-history-id="${esc(p.id)}" aria-label="Open dated listing history">${esc(ageClocks(p))} ▸</button>${p.priceReduced?'<span class="mini-chip">↓ Price reduced</span>':''}</div><div class="listingmeta">Last verified: ${esc(verifiedDate(p)||'Unverified')}</div><div class="card-price-row"><div class="price hq6423-price-stack">${hq6423PriceStack(p)}</div><span class="mini-chip hoa-chip ${hoaColorClass(p)}">${hoaSummary(p)}</span></div><div class="card-restrictions">${restrictionsSummary(p)}</div>${hq6414Facts(p)}${hq6419ClassicControls(p)}<div class="hq6418-classic-narratives">${hq6418Narratives(p,{rental:true,classic:true})}</div>${currentView!=='properties'?(p.features?.length?`<p class="note">${p.features.map(esc).join(' · ')}</p>`:'')+(p.notes?`<details class="hq640-evidence"><summary>Shared notes &amp; supporting research</summary><p class="note">${esc(p.notes)}</p></details>`:'')+(p.risk?`<p class="risk">⚑ ${esc(p.risk)}</p>`:''):''}${hqIsArchived(p)?'':p.decisionReason?`<p class="reason">Shared decision: ${esc(p.decisionReason)}</p>`:''}${currentView!=='properties'?alertBadge(p)+hq637HistoryButton(p):''}</div>${dualBars(at,p)}<button type="button" class="btn hq495-card-highlights" data-hq-highlights="${esc(p.id)}">🔥 HIGHLIGHTS 🔥</button><!--hq530-rank-start--><div class="rankgrid hq-card-rankgrid"><div class="rankbox hq-status-rankbox">Rich<strong>${me.uid===OWNER?(r?'#'+r:'—'):(o?'#'+o:'—')}</strong>${rankStatusBadge(richAccount(),p.id,'Rich')}</div><div class="rankbox hq-status-rankbox">Tiffany<strong>${me.uid===OWNER?(o?'#'+o:'—'):(r?'#'+r:'—')}</strong>${rankStatusBadge(tiffanyAccount(),p.id,'Tiffany')}</div><div class="rankbox">Combined<strong>${c===null?'—':'#'+c.toFixed(1)}</strong></div></div><div class="rankrow"><label for="rank-${esc(p.id)}">${hqEditingTiffany()?"Her rank":"My rank"}</label><input id="rank-${esc(p.id)}" class="rankinput" data-rank="${esc(p.id)}" type="number" min="1" max="${shared.length}" value="${rankOf(hqRankAccount(),p.id)??''}" placeholder="Unranked"><button class="btn rankbtn direction" data-nudge="${esc(p.id)}" data-dir="up" title="Unranked: next top rank; ranked: move higher">↑</button><button class="btn rankbtn direction" data-nudge="${esc(p.id)}" data-dir="down" title="Unranked: next bottom rank; ranked: move lower">↓</button><button class="btn rankbtn" data-unrank="${esc(p.id)}">Clear</button></div>${hqJointEditing()?`<div class="rankrow hq-joint-rank"><label>Her rank</label><input type="number" min="1" max="${shared.length}" data-couch-rank="${esc(p.id)}" value="${rankOf(other,p.id)??''}" placeholder="Unranked"><button class="btn" type="button" data-couch-rank-up="${esc(p.id)}">↑</button><button class="btn" type="button" data-couch-rank-down="${esc(p.id)}">↓</button><button class="btn" type="button" data-couch-rank-clear="${esc(p.id)}">Clear</button></div>`:''}<!--hq530-rank-end-->${false?`<div class="reviewrow"><span class="small ${richReviewed(p)&&tiffanyReviewed(p)?'review-complete':'review-waiting'}">${esc(reviewStatus(p))}</span><button class="btn" type="button" data-reviewed="${esc(p.id)}">${hasReviewed(mine,p.id)?'↩ Reopen my review':'✓ Mark as Reviewed'}</button>${hqJointEditing()?`<button class="btn hq-partner-reviewed" type="button" data-partner-reviewed="${esc(p.id)}">${hasReviewed(other,p.id)?'↩ Reopen Tiffany':'✓ Tiffany Reviewed'}</button>`:''}</div>`:''}<div class="card-evidence-box">
+ const hq530CardsChanged=hq530InstallCards($('cards'),list.map(p=>p.id),list.map(p=>{let r=rankOf(mine,p.id),o=rankOf(other,p.id),c=combined(p.id),at=allTopicStats(p);return `<article data-rich-note="${esc(me.uid===OWNER?notesOf(mine,p.id):notesOf(other,p.id))}" data-tiffany-note="${esc(me.uid===OWNER?notesOf(other,p.id):notesOf(mine,p.id))}" class="card ${alertInfo(p)?'alert-'+alertInfo(p).level:''}"><div class="art ${!p.photoUrl?'aerial-art':''}">${p.dreamBigOrigin?'<span class="hq-dream-origin-badge">✦ DREAM BIG</span>':''}${hq54CardPhoto(p,"regular",()=>cardAerial(p))}${p.deepResearch?`<span class="hq-research-photo-flag" title="Flagged for research" aria-label="Flagged for research">🚩<span class="hq-research-flag-label">Research flagged</span></span>`:''}</div><div class="cardmain"><div class="property-overview"><div class="topline">${(p.groups||[]).filter(x=>!['Watchlist','Favorite','Serious inquiry','Price Watch','New discovery'].includes(x)).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}${p.decision&&p.decision!=='Active'?`<span class="statuspill ${p.decision==='Rejected'?'rejected':['Sold Archive','Manual Archive'].includes(p.decision)?'sold':'hold'}">${esc(p.decision)}</span>`:''}</div><div class="hq-address-status-row hq6415-address hq6423-classic-address"><h3>${esc(hq6425Address(p.address))}</h3>${listingStatusLabel(p)}${listedOn(p)?`<span class="mini-chip">Listed: ${esc(listedOn(p))}</span>`:""}</div>${hq648ReasonMarkup(p)}<div class="city">${esc(p.city)}, Texas</div>${p.decision==='Sold Archive'?'<div class="hq-sold-banner">SOLD — OFF MARKET</div>':''}<div class="card-meta"><button type="button" class="mini-chip hq495-days-button" data-hq-history-id="${esc(p.id)}" aria-label="Open dated listing history">${esc(ageClocks(p))} ▸</button>${p.priceReduced?'<span class="mini-chip hq-wren-price-reduced">↓ Price reduced</span>':''}</div><div class="listingmeta">Last verified: ${esc(verifiedDate(p)||'Unverified')}</div><div class="card-price-row"><div class="price hq6423-price-stack">${hq6423PriceStack(p)}</div><span class="mini-chip hoa-chip ${hoaColorClass(p)}">${hoaSummary(p)}</span></div><div class="card-restrictions">${restrictionsSummary(p)}</div>${hq6414Facts(p)}${hq6419ClassicControls(p)}<div class="hq6418-classic-narratives">${hq6418Narratives(p,{rental:true,classic:true})}</div>${currentView!=='properties'?(p.features?.length?`<p class="note">${p.features.map(esc).join(' · ')}</p>`:'')+(p.notes?`<details class="hq640-evidence"><summary>Shared notes &amp; supporting research</summary><p class="note">${esc(p.notes)}</p></details>`:'')+(p.risk?`<p class="risk">⚑ ${esc(p.risk)}</p>`:''):''}${hqIsArchived(p)?'':p.decisionReason?`<p class="reason">Shared decision: ${esc(p.decisionReason)}</p>`:''}${currentView!=='properties'?alertBadge(p)+hq637HistoryButton(p):''}</div>${dualBars(at,p)}<button type="button" class="btn hq495-card-highlights" data-hq-highlights="${esc(p.id)}">🔥 HIGHLIGHTS 🔥</button><!--hq530-rank-start--><div class="rankgrid hq-card-rankgrid"><div class="rankbox hq-status-rankbox">Rich<strong>${me.uid===OWNER?(r?'#'+r:'—'):(o?'#'+o:'—')}</strong>${rankStatusBadge(richAccount(),p.id,'Rich')}</div><div class="rankbox hq-status-rankbox">Tiffany<strong>${me.uid===OWNER?(o?'#'+o:'—'):(r?'#'+r:'—')}</strong>${rankStatusBadge(tiffanyAccount(),p.id,'Tiffany')}</div><div class="rankbox">Combined<strong>${c===null?'—':'#'+c.toFixed(1)}</strong></div></div><div class="rankrow"><label for="rank-${esc(p.id)}">${hqEditingTiffany()?"Her rank":"My rank"}</label><input id="rank-${esc(p.id)}" class="rankinput" data-rank="${esc(p.id)}" type="number" min="1" max="${shared.length}" value="${rankOf(hqRankAccount(),p.id)??''}" placeholder="Unranked"><button class="btn rankbtn direction" data-nudge="${esc(p.id)}" data-dir="up" title="Unranked: next top rank; ranked: move higher">↑</button><button class="btn rankbtn direction" data-nudge="${esc(p.id)}" data-dir="down" title="Unranked: next bottom rank; ranked: move lower">↓</button><button class="btn rankbtn" data-unrank="${esc(p.id)}">Clear</button></div>${hqJointEditing()?`<div class="rankrow hq-joint-rank"><label>Her rank</label><input type="number" min="1" max="${shared.length}" data-couch-rank="${esc(p.id)}" value="${rankOf(other,p.id)??''}" placeholder="Unranked"><button class="btn" type="button" data-couch-rank-up="${esc(p.id)}">↑</button><button class="btn" type="button" data-couch-rank-down="${esc(p.id)}">↓</button><button class="btn" type="button" data-couch-rank-clear="${esc(p.id)}">Clear</button></div>`:''}<!--hq530-rank-end-->${false?`<div class="reviewrow"><span class="small ${richReviewed(p)&&tiffanyReviewed(p)?'review-complete':'review-waiting'}">${esc(reviewStatus(p))}</span><button class="btn" type="button" data-reviewed="${esc(p.id)}">${hasReviewed(mine,p.id)?'↩ Reopen my review':'✓ Mark as Reviewed'}</button>${hqJointEditing()?`<button class="btn hq-partner-reviewed" type="button" data-partner-reviewed="${esc(p.id)}">${hasReviewed(other,p.id)?'↩ Reopen Tiffany':'✓ Tiffany Reviewed'}</button>`:''}</div>`:''}<div class="card-evidence-box">
   <div class="card-evidence-controls">
     <button type="button" class="card-evidence-toggle" data-card-evidence="${esc(p.id)}:wishlist" aria-expanded="${openCardEvidence.has(p.id+':wishlist')?'true':'false'}" aria-controls="card-wishlist-${esc(p.id)}">⚔️ Master Grades</button>
   </div>
@@ -7554,6 +7557,25 @@ function hqWrenBindFullPhoto(owner,img,getPhotos,getIndex,setIndex){
  };
 }
 
+function hqWrenBindGalleryLandscape(overlay){
+ const mq=window.matchMedia("(orientation:landscape) and (max-width:1100px) and (max-height:600px) and (any-pointer:coarse)"),actions=overlay.querySelector('.hq-gallery-actions');
+ if(!actions)return;
+ let menu=null,moves=[];
+ const restore=()=>{if(!menu)return;for(const [node,marker] of moves)if(marker.parentNode)marker.replaceWith(node);menu.remove();menu=null;moves=[];};
+ const sync=()=>{
+  if(!mq.matches){restore();return;}if(menu)return;
+  const buttons=['.hq-gallery-primary','.hq-gallery-add','.hq-gallery-download'].map(sel=>actions.querySelector(sel)).filter(Boolean);
+  if(!buttons.length)return;
+  menu=document.createElement('details');menu.className='hq-wren-gallery-owner';const summary=document.createElement('summary');summary.className='owner-tools-summary';summary.textContent='⚙️ Owner Tools';const panel=document.createElement('div');panel.className='owner-tools-body';panel.setAttribute('aria-label','Gallery Owner Tools');menu.append(summary,panel);
+  buttons[0].before(menu);
+  for(const node of buttons){const marker=document.createComment('hqWren gallery tool origin');node.before(marker);panel.append(node);moves.push([node,marker]);}
+ };
+ const outside=e=>{if(menu?.open&&!menu.contains(e.target))menu.open=false;};
+ const key=e=>{if(e.key==='Escape'&&menu?.open){e.preventDefault();e.stopImmediatePropagation();menu.open=false;menu.querySelector('summary').focus();}};
+ overlay.addEventListener('click',outside,true);overlay.addEventListener('keydown',key,true);mq.addEventListener('change',sync);sync();
+ overlay.hqWrenUnbindGalleryLandscape=()=>{mq.removeEventListener('change',sync);overlay.removeEventListener('click',outside,true);overlay.removeEventListener('keydown',key,true);restore();delete overlay.hqWrenUnbindGalleryLandscape;};
+}
+
 async function hqOpenGallery(p,start=0,reviewOrigin=false){
  // Always retrieve the independent gallery before constructing the viewer; never freeze a thumbnail-only snapshot.
  const galleryOK=await hq644ViewGallery(p.id);
@@ -7579,9 +7601,9 @@ async function hqOpenGallery(p,start=0,reviewOrigin=false){
  };test.onerror=()=>alert('Image could not be loaded. Nothing was saved.');test.src=url.trim();
  };
  overlay.querySelector('.hq-gallery-close').onclick=hqCloseGallery;overlay.querySelector('.hq-gallery-prev').onclick=()=>{if(photos.length){i=(i+photos.length-1)%photos.length;show()}};overlay.querySelector('.hq-gallery-next').onclick=()=>{if(photos.length){i=(i+1)%photos.length;show()}};overlay.addEventListener('click',e=>{if(e.target===overlay)hqCloseGallery()});
- show();hqWrenBindFullPhoto(overlay,img,()=>photos,()=>i,j=>{i=j;show()});overlay.querySelector('.hq-gallery-close').focus();
+ show();hqWrenBindFullPhoto(overlay,img,()=>photos,()=>i,j=>{i=j;show()});hqWrenBindGalleryLandscape(overlay);overlay.querySelector('.hq-gallery-close').focus();
 }
-function hqCloseGallery(){if(!hqGalleryActive)return;const {overlay,key,previous}=hqGalleryActive;overlay.hqWrenUnbindFullPhoto?.();hqGalleryActive=null;document.removeEventListener('keydown',key);overlay.querySelectorAll('img').forEach(img=>img.removeAttribute('src'));overlay.remove();if(previous?.isConnected)previous.focus()}
+function hqCloseGallery(){if(!hqGalleryActive)return;const {overlay,key,previous}=hqGalleryActive;overlay.hqWrenUnbindFullPhoto?.();overlay.hqWrenUnbindGalleryLandscape?.();hqGalleryActive=null;document.removeEventListener('keydown',key);overlay.querySelectorAll('img').forEach(img=>img.removeAttribute('src'));overlay.remove();if(previous?.isConnected)previous.focus()}
 function dreamShowModal(title,content,html=false){
  let layer=document.getElementById('dreamResearchOverlay');
  if(!layer){layer=document.createElement('div');layer.id='dreamResearchOverlay';layer.className='dream-research-overlay';layer.innerHTML='<section class="dream-research-dialog" role="dialog" aria-modal="true" aria-labelledby="dreamResearchTitle"><div class="dream-research-bar"><h3 id="dreamResearchTitle"></h3><button type="button" class="btn" id="dreamResearchClose">✕ Close</button></div><div class="dream-research-body" id="dreamResearchBody"></div></section>';document.body.append(layer);layer.addEventListener('click',e=>{if(e.target===layer)layer.remove()});layer.querySelector('#dreamResearchClose').onclick=()=>layer.remove();}
@@ -10135,7 +10157,15 @@ function hqDRPriorityCard(card,prop){
 
 // v5.2.4 — Stage-specific DR spatial layout. Moves DOM nodes, preserving handlers.
 // Wren: landscape DR narrative content is placed beneath the two upper panels.
+function hqWrenDRPrice(card,enable){
+ const prior=card.hqWrenDRPrice;
+ if(!enable){if(prior){const [node,marker]=prior;if(marker.parentNode)marker.replaceWith(node);delete card.hqWrenDRPrice;}return;}
+ if(prior)return;
+ const node=card.querySelector('.hq654-dr-age>.hq-wren-price-reduced'),price=card.querySelector('.hq524-dr-details .hq6423-price-stack');
+ if(!node||!price)return;const marker=document.createComment('hqWren DR price origin');node.before(marker);price.prepend(node);card.hqWrenDRPrice=[node,marker];
+}
 function hqWrenDRText(card,enable){
+ hqWrenDRPrice(card,enable);
  const prior=card.hqWrenDRText;
  if(!enable){if(prior){for(const [node,marker] of prior.moves)if(marker.parentNode)marker.replaceWith(node);prior.host.remove();delete card.hqWrenDRText;}return;}
  if(prior)return;
@@ -12944,16 +12974,19 @@ async function hq637SaveRisk(p,id,button){
   document.getElementById('hq637RiskDialog')?.remove();hq637OpenRisk(p.id);
  }catch(e){alert('Purchase Risk update stopped: '+e.message)}finally{button.disabled=false}
 }
-function hq637OpenRisk(id){
- const p=hq528Property(id);if(!p||!Array.isArray(p.purchaseRisks)||!p.purchaseRisks.length)return;document.getElementById('hq637RiskDialog')?.remove();
+function hq637OpenRisk(id,classicNote=false){
+ const p=hq528Property(id);if(!p)return;const risks=Array.isArray(p.purchaseRisks)?p.purchaseRisks:[],note=classicNote?hq6418Narrative(p.risk||''):'';
+ if(!risks.length&&!note)return;document.getElementById('hq637RiskDialog')?.remove();
  const d=document.createElement('dialog');d.id='hq637RiskDialog';d.className='hq637-risk-dialog';
  const row=r=>{const seen=hq638Unique([hq638Plain(r.propertyEvidence),hq638Plain(r.consequence),'Next step: '+hq638Plain(r.resolutionPath)]),resolved=r.status==='resolved',last=(r.history||[]).slice().reverse().find(e=>e.kind==='resolved');
  return '<article class="hq637-risk-item '+esc(resolved?'resolved':r.severity)+'"><h3>'+esc(r.title)+'</h3><p class="small">'+esc(resolved?'Resolved':r.severity.toUpperCase())+'</p><ul class="hq638-issues">'+seen.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>'+(resolved&&last?.reason?'<p>Resolution: '+esc(last.reason)+'</p>':'')+(me?.uid===OWNER?'<button type="button" class="btn" data-hq637-action="'+esc(r.id)+'">'+(resolved?'Reopen with evidence':'Resolve with evidence')+'</button>':'')+'</article>'};
- const open=p.purchaseRisks.filter(r=>r.status!=='resolved'),closed=p.purchaseRisks.filter(r=>r.status==='resolved');
- d.innerHTML='<header><h2>Purchase Risk · '+esc(hq6425Address(p.address))+'</h2><button type="button" class="btn" data-hq637-close>Close</button></header>'+open.map(row).join('')+(closed.length?'<details><summary>Resolved issues ('+closed.length+')</summary>'+closed.map(row).join('')+'</details>':'');
+ const open=risks.filter(r=>r.status!=='resolved'),closed=risks.filter(r=>r.status==='resolved');
+ d.innerHTML='<header><h2>Purchase Risk · '+esc(hq6425Address(p.address))+'</h2><button type="button" class="btn" data-hq637-close>Close</button></header>'+open.map(row).join('')+(note?'<article class="hq637-risk-item caution"><h3>Saved risk note</h3><p>'+esc(note)+'</p></article>':'')+(closed.length?'<details><summary>Resolved issues ('+closed.length+')</summary>'+closed.map(row).join('')+'</details>':'');
  d.addEventListener('close',()=>d.remove());d.addEventListener('click',e=>{const a=e.target.closest('[data-hq637-action]');if(a){hq637SaveRisk(p,a.dataset.hq637Action,a);return}if(e.target.closest('[data-hq637-close]'))d.close()});document.body.append(d);d.showModal();
 }
-function hq637Bind(){document.addEventListener('click',e=>{const b=e.target.closest?.('[data-hq637-risk]');if(!b)return;e.preventDefault();e.stopPropagation();hq637OpenRisk(b.dataset.hq637Risk)},true);}
+function hq637Bind(){document.addEventListener('click',e=>{const b=e.target.closest?.('[data-hq637-risk],[data-hq-wren-legacy-risk]');if(!b)return;
+ const classic=window.matchMedia('(orientation:landscape) and (max-width:1100px) and (max-height:600px) and (any-pointer:coarse)').matches&&!!b.closest('body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card>.hq-card-left>.hq6419-classic-warnings,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic>.hq-card-left>.hq6419-classic-warnings');
+ if(b.dataset.hqWrenLegacyRisk&&!classic)return;e.preventDefault();e.stopPropagation();hq637OpenRisk(b.dataset.hq637Risk||b.dataset.hqWrenLegacyRisk,classic)},true);}
 hq637Bind();
 /* v6.0 preview: presentation-only compact projection; existing card DOM remains authoritative. */
 
@@ -13376,6 +13409,14 @@ function hq600Neighbors(dialog,session,id){
   slot.innerHTML='<button type="button" data-q="browse-neighbor" data-pid="'+esc(p.id)+'"><span>'+ (offset<0?'❮ Previous':'Next ❯')+'</span>'+(url?'<img src="'+safeUrl(url)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':'')+'<strong>'+esc(hq6425Address(p.address))+'</strong><span>'+esc(money(p.price))+'</span><span>'+esc(hq511Acreage(p.acres))+' ac</span><span class="hq600-neighbor-rank">R '+(rich?'#'+rich:'—')+' · T '+(tiff?'#'+tiff:'—')+'</span></button>';
  }
 }
+function hqWrenBindCarouselLandscape(dialog,info,controls){
+ const mq=window.matchMedia("(orientation:landscape) and (max-width:1100px) and (max-height:600px) and (any-pointer:coarse)"),node=info.querySelector(':scope > .hq-route-card');
+ if(!node)return;
+ let marker=null;
+ const sync=()=>{if(mq.matches&&!marker){marker=document.createComment('hqWren carousel commute origin');node.before(marker);controls.append(node);}else if(!mq.matches&&marker){if(marker.parentNode)marker.replaceWith(node);marker=null;}};
+ mq.addEventListener('change',sync);sync();dialog.hqWrenUnbindCarouselLandscape=()=>{mq.removeEventListener('change',sync);delete dialog.hqWrenUnbindCarouselLandscape;};
+}
+
 function hq600DecorateViewer(dialog,session,p){
  const grid=dialog.querySelector('.hq550-review-grid'),wrap=document.createElement('div');wrap.className='hq600-viewer-wrap';grid.before(wrap);
  if(session.browse){const left=document.createElement('aside'),right=document.createElement('aside');left.className='hq600-neighbor-prev';right.className='hq600-neighbor-next';wrap.append(left,grid,right)}else wrap.append(grid);
@@ -13384,7 +13425,7 @@ function hq600DecorateViewer(dialog,session,p){
  const controls=document.createElement('div');controls.className='hq6418-carousel-controls';media.append(controls);
  for(const node of [info.querySelector('.hq600-viewer-buttons'),info.querySelector('.hq551-collection'),info.querySelector('[data-qrankpanel]'),info.querySelector('.hq551-actions')])if(node)controls.append(node);
  const display=photoTools.querySelector('[data-q="display-photo-highlights"]'),general=controls.querySelector('[data-q="browse-highlights"]');if(display&&general){const mark=document.createComment('photo highlights position');display.before(mark);general.before(display);mark.replaceWith(general)}
- if(session.browse)hq600Neighbors(dialog,session,p.id);
+ if(session.browse){hq600Neighbors(dialog,session,p.id);hqWrenBindCarouselLandscape(dialog,info,controls);}
  hq6419FitCarousel(dialog,media,film,photoTools,controls);
 }
 function hq6419FilmReveal(film,b){
@@ -13435,7 +13476,7 @@ function hq601LockScroll(){if(hq601ScrollLock)return;const b=document.body,h=doc
 function hq601UnlockScroll(){const saved=hq601ScrollLock;if(!saved)return;hq601ScrollLock=null;Object.assign(document.body.style,saved.body);document.documentElement.style.overflow=saved.html;window.scrollTo({top:saved.y,left:saved.x,behavior:'instant'});}
 function hq610ResumeAfter(node,saved,hidden=false){const observer=new MutationObserver(()=>{if(node.isConnected&&(!hidden||!node.classList.contains('hidden')))return;observer.disconnect();if(hq550Session===saved.session)hq550Show(saved)});observer.observe(hidden?node:document.body,hidden?{attributes:true,attributeFilter:['class']}:{childList:true});}
 function hq610PhotoPopup(p,url){const rows=hq550PhotoRows(p,url);const d=document.createElement('dialog');d.className='hq610-highlight-popup';d.innerHTML='<header><strong>🔥 Photo Highlights</strong><button class="btn" type="button">Close</button></header>'+ (rows.length?rows.map(x=>'<article><b class="'+(x.person==='Rich'?'hq610-rich':'hq610-tiffany')+'">'+esc(x.person)+' · '+hq551Icon(x.kind)+'</b><p>'+esc(x.text)+'</p></article>').join(''):'<p>No highlights on this photograph.</p>');document.body.append(d);d.querySelector('button').onclick=()=>d.close();d.onclose=()=>d.remove();d.showModal()}
-function hq550Close(){hq550Generation++;if(hq550Dialog){hq550Dialog.hqWrenUnbindFullPhoto?.();hq550Dialog.hq6419FitObserver?.disconnect();hq550Dialog.querySelectorAll('img').forEach(img=>img.removeAttribute('src'));hq550Dialog.close();hq550Dialog.remove();hq550Dialog=null}hq601UnlockScroll()}
+function hq550Close(){hq550Generation++;if(hq550Dialog){hq550Dialog.hqWrenUnbindFullPhoto?.();hq550Dialog.hqWrenUnbindCarouselLandscape?.();hq550Dialog.hq6419FitObserver?.disconnect();hq550Dialog.querySelectorAll('img').forEach(img=>img.removeAttribute('src'));hq550Dialog.close();hq550Dialog.remove();hq550Dialog=null}hq601UnlockScroll()}
 function hq550Advance(action){if(!hq550Session)return;hq550Session[action]++;hq550Session.index++;hq550Show()}
 function hq641NDRestrictions(p){
  const r=p.restrictions||{},note=typeof r.note==='string'?r.note.trim():'';
@@ -15977,6 +16018,66 @@ dialog.hq-wren-full-photo::backdrop{background:#030605}
  :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic,:is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed) .hq-detail-progress) .matchwrap>.coveragewrap>.matchlabel>span{font-size:0!important}
  :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic,:is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed) .hq-detail-progress) .matchwrap>.coveragewrap:first-child>.matchlabel>span::after{content:"Topics Covered";font-size:11px}
  :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic,:is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed) .hq-detail-progress) .matchwrap>.coveragewrap:nth-child(2)>.matchlabel>span::after{content:"Overall Match";font-size:11px}
+}
+</style>
+<style id="hq-wren-landscape-risk-dr">
+#cards>.card .hq6419-classic-warnings .hq-wren-legacy-risk,#dreamBigPreview #dreamCards>.dream-card .hq6419-classic-warnings .hq-wren-legacy-risk,#cards>.card .hq6419-classic-warnings .hq-wren-legacy-only,#dreamBigPreview #dreamCards>.dream-card .hq6419-classic-warnings .hq-wren-legacy-only{display:none!important}
+:is(#cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.dream-card) .hq-card-left>.hq6419-classic-warnings :is(.hq-wren-legacy-risk,.hq-wren-legacy-only){display:none!important}
+@media (orientation:landscape) and (max-width:1100px) and (max-height:600px) and (any-pointer:coarse) {
+ :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic)>.hq-card-left>.hq6419-classic-warnings>.hq6419-warning-text,
+ :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic)>.hq-card-left>.hq6419-classic-warnings>.hq637-history{display:none!important}
+ :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic)>.hq-card-left>.hq6419-classic-warnings:not(:has(.hq637-mark)){display:none!important}
+ :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic)>.hq-card-left>.hq6419-classic-warnings .hq-wren-legacy-risk{display:block!important}
+ :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic)>.hq-card-left>.hq6419-classic-warnings .hq-wren-legacy-only{display:flex!important}
+ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial .hq654-dr-age{flex-flow:row wrap!important;overflow-x:visible!important}
+ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial .hq654-dr-age>.hq6415-intent{flex:1 1 90px!important;min-width:75px!important;max-width:100%!important}
+ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial .hq6423-price-stack>.hq-wren-price-reduced{font-size:11px!important;font-weight:600!important;line-height:1.2!important;align-self:flex-start!important;margin:0 0 2px!important;white-space:normal!important;max-width:100%!important}
+ body[data-hq-view="deep"] #cards>.card.hq-dr-priority-card .hq-dr-priority-control:has(>strong):not(:has(input)){display:flex!important;grid-template-columns:none!important;align-items:center!important;justify-content:center!important;min-height:30px!important;padding:5px!important}
+ body[data-hq-view="deep"] #cards>.card.hq-dr-priority-card .hq-dr-priority-control:has(>strong):not(:has(input))>strong{white-space:nowrap!important;line-height:1.2!important}
+}
+</style>
+<style id="hq-wren-landscape-gallery">
+@media (orientation:landscape) and (max-width:1100px) and (max-height:600px) and (any-pointer:coarse) {
+ .hq-gallery-overlay{grid-template-columns:minmax(145px,clamp(165px,25%,210px)) minmax(0,1fr)!important;grid-template-rows:minmax(100px,1fr) auto auto auto auto!important;align-content:stretch!important;align-items:start!important;justify-items:stretch!important;gap:4px 8px!important;padding:8px max(46px,env(safe-area-inset-right)) 7px max(46px,env(safe-area-inset-left))!important;overflow-y:auto!important;overflow-x:hidden!important;box-sizing:border-box!important}
+ .hq-gallery-overlay>.hq611-gallery-info{grid-column:1!important;grid-row:1!important;align-self:start!important;justify-self:start!important;display:grid!important;grid-template-columns:1fr!important;gap:3px!important;text-align:left!important;width:100%!important;max-width:210px!important;margin:0!important;padding:8px 0 0!important;font-size:13px!important;line-height:1.35!important}
+ .hq-gallery-overlay>.hq611-gallery-info>strong{font-size:16px!important;grid-column:auto!important}
+ .hq-gallery-overlay>.hq611-gallery-info>span{font-size:22px!important;grid-column:auto!important}
+ .hq-gallery-overlay>.hq-gallery-frame{grid-column:2!important;grid-row:1!important;width:100%!important;max-width:none!important;height:100%!important;min-height:0!important;max-height:none!important;align-self:stretch!important;justify-content:center!important;align-items:center!important;overflow:hidden!important}
+ .hq-gallery-overlay>.hq-gallery-frame>img{object-fit:contain!important;object-position:center!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;min-height:0!important;flex:1 1 auto!important}
+ .hq-gallery-overlay>.hq-gallery-caption{grid-column:2!important;grid-row:2!important;width:100%!important;min-width:0!important;max-height:28px!important;align-self:center!important}
+ .hq-gallery-overlay>.hq-gallery-count{grid-column:1/-1!important;grid-row:3!important;justify-self:center!important;line-height:1.1!important}
+ .hq-gallery-overlay>.hq-gallery-actions{grid-column:1/-1!important;grid-row:4!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important;width:100%!important;max-width:none!important;justify-self:stretch!important;align-items:stretch!important;position:relative!important;overflow:visible!important;z-index:12!important}
+ .hq-gallery-overlay>.hq-gallery-actions>.btn,.hq-gallery-overlay .hq-wren-gallery-owner>summary{min-height:35px!important;height:100%!important;max-height:none!important;box-sizing:border-box!important;font-size:clamp(10px,1.5vw,12px)!important;padding:4px 4px!important;white-space:normal!important;overflow-wrap:anywhere!important;text-align:center!important}
+ .hq-gallery-overlay .hq-wren-gallery-owner{position:relative!important;min-width:0!important;width:100%!important;align-self:stretch!important}
+ .hq-gallery-overlay .hq-wren-gallery-owner>summary{cursor:pointer;display:flex!important;align-items:center;justify-content:center;gap:3px;border:1px solid #617666;border-radius:6px;background:#2c4339;color:#f3f7ed;font-weight:750;list-style:none}
+ .hq-gallery-overlay .hq-wren-gallery-owner>summary::-webkit-details-marker{display:none}
+ .hq-gallery-overlay .hq-wren-gallery-owner>summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+ .hq-gallery-overlay .hq-wren-gallery-owner>.owner-tools-body{display:none}
+ .hq-gallery-overlay .hq-wren-gallery-owner[open]>.owner-tools-body{display:grid;position:absolute;bottom:calc(100% + 5px);left:0;min-width:190px;width:max-content;max-width:calc(100vw - 100px);gap:5px;padding:7px;background:#172820;border:1px solid #617666;border-radius:8px;box-shadow:0 5px 20px #000a;z-index:30}
+ .hq-gallery-overlay .hq-wren-gallery-owner>.owner-tools-body>.btn{width:100%!important;min-height:34px!important;padding:5px!important}
+ .hq-gallery-overlay>.hq-gallery-actions>p.small{grid-column:1/-1!important;margin:0!important;font-size:10px!important}
+ .hq-gallery-overlay>.hq-gallery-filmstrip{grid-column:1/-1!important;grid-row:5!important;width:100%!important;max-width:none!important;height:45px!important}
+ .hq-gallery-overlay>.hq-gallery-filmstrip .hq-gallery-film-thumb{height:37px!important}
+ .hq-gallery-overlay>.hq-gallery-close{top:5px!important;right:4px!important;z-index:15!important;font-size:19px!important;padding:5px 9px!important}
+ .hq-gallery-overlay>.hq-gallery-prev,.hq-gallery-overlay>.hq-gallery-next{top:40%!important;z-index:15!important}
+ .hq-gallery-overlay>.hq-gallery-prev{left:4px!important}
+ .hq-gallery-overlay>.hq-gallery-next{right:4px!important}
+}
+</style>
+<style id="hq-wren-landscape-carousel-progress">
+@media (orientation:landscape) and (max-width:1100px) and (max-height:600px) and (any-pointer:coarse) {
+ .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-info>.matchwrap{display:flex!important;flex-direction:column!important;gap:4px!important;width:100%!important;min-width:0!important;margin:0!important;padding:2px 0!important;border:0!important;background:none!important}
+ .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-info .matchwrap>.hq651-gvr-line,.hq600-viewer:not(.hq660-nd-viewer) .hq550-review-info .coveragelegend,.hq600-viewer:not(.hq660-nd-viewer) .hq550-review-info .matchwrap>.small{display:none!important}
+ .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-info .matchwrap>.hq659-compact-stages{display:flex!important;align-items:center;gap:4px;flex-wrap:wrap;margin:2px 0;min-width:0}
+ .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-info .matchwrap>.coveragewrap{display:flex!important;flex-direction:column!important;gap:2px!important;margin:0!important;padding:0!important}
+ .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-info .matchwrap .matchtrack{order:0!important;width:100%!important;height:7px!important}
+ .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-info .matchwrap .matchlabel{order:1!important;font-size:11px!important;margin:0!important;display:flex!important;justify-content:space-between!important;gap:3px!important}
+ .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-info .matchwrap>.coveragewrap>.matchlabel>span{font-size:0!important}
+ .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-info .matchwrap>.coveragewrap:first-child>.matchlabel>span::after{content:"Topics Covered";font-size:11px}
+ .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-info .matchwrap>.coveragewrap:nth-child(2)>.matchlabel>span::after{content:"Overall Match";font-size:11px}
+ .hq600-viewer:not(.hq660-nd-viewer) .hq6418-carousel-controls>.hq-route-card{order:100!important;display:block!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;margin:3px 0 0!important;padding:5px!important;white-space:normal!important;font-size:11px!important}
+ .hq600-viewer:not(.hq660-nd-viewer) .hq6418-carousel-controls>.hq-route-card>.hq6418-commute-row{display:block!important}
+ .hq600-viewer:not(.hq660-nd-viewer) .hq6418-carousel-controls>.hq-route-card>.hq6418-route-separator{display:none!important}
 }
 </style>
 </body></html>
