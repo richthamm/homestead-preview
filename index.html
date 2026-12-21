@@ -13272,6 +13272,28 @@ function hq6420PlaceWarnings(card,classic){
   if(warning.parentNode!==left||left.lastElementChild!==warning)left.append(warning);
  }else if(warning.hq6420Origin){const marker=warning.hq6420Origin;if(marker.parentNode)marker.replaceWith(warning);else if(controls)controls.append(warning);delete warning.hq6420Origin;}
 }
+// Wren: move the original read-only note summary, never clone or alter saved data.
+const hqWrenLandscapeQuery=window.matchMedia("(orientation:landscape) and (max-width:1100px) and (max-height:600px) and (any-pointer:coarse)");
+function hqWrenClassicNotes(card,enable){
+ const existing=card.hqWrenNotesMove;
+ if(!enable){
+  if(existing){const [node,marker]=existing;if(marker.parentNode)marker.replaceWith(node);delete card.hqWrenNotesMove;}
+  return;
+ }
+ if(existing)return;
+ const note=card.querySelector('.card-rank-column>.hq-notes-summary');
+ const narrative=card.querySelector('.hq-property-info>.hq6418-classic-narratives,.dream-property>.hq-dream-bottom-description');
+ if(!note||!narrative)return;
+ const marker=document.createComment('hqWren notes origin');note.before(marker);narrative.before(note);card.hqWrenNotesMove=[note,marker];
+}
+function hqWrenRefreshClassicNotes(){
+ for(const kind of ['regular','dream']){
+  const root=hq530Root(kind);if(!root)continue;
+  const enabled=hqWrenLandscapeQuery.matches&&!root.classList.contains('hq600-compact')&&(kind==='dream'||currentView==='properties');
+  for(const card of hq530Cards(kind))hqWrenClassicNotes(card,enabled);
+ }
+}
+hqWrenLandscapeQuery.addEventListener('change',hqWrenRefreshClassicNotes);
 function hq600Apply(kind){
  const root=hq530Root(kind);if(!root||!ready)return;
  const active=hq530View()===kind,compact=active&&hq600Mode(kind)==='compact';
@@ -13281,6 +13303,7 @@ function hq600Apply(kind){
  if(kind==='dream'){if(hq610DreamChosenUid!==me.uid){hq610DreamChosen.clear();hq610DreamChosenUid=me.uid}for(const id of hq610DreamChosen)if(!hqDreamCombinedProperties().some(p=>p.id===id))hq610DreamChosen.delete(id);let toolbar=$('hq610DreamToolbar');if(!toolbar){toolbar=document.createElement('div');toolbar.id='hq610DreamToolbar';toolbar.innerHTML='<button class="btn" type="button" id="hq610DreamOpen">Compare <span id="hq610DreamCount">(0)</span></button><button class="btn" type="button" id="hq610DreamClear">Clear Selected</button>';bar.before(toolbar);toolbar.append(bar);$('hq610DreamOpen').onclick=()=>hqOpenCompare('dream');$('hq610DreamClear').onclick=()=>{hq610DreamChosen.clear();renderDreamPreview()}}toolbar.hidden=!active;$('hq610DreamCount').textContent='('+hqDreamCombinedProperties().filter(p=>hq610DreamChosen.has(p.id)).length+')';$('hq610DreamClear').disabled=!hq610DreamChosen.size}
  bar.hidden=!active;bar.querySelectorAll('button').forEach(b=>{b.classList.toggle('primary',b.dataset.mode===hq600Mode(kind));b.setAttribute('aria-pressed',String(b.dataset.mode===hq600Mode(kind)))});
  for(const card of hq530Cards(kind)){
+  if(compact||!hqWrenLandscapeQuery.matches||!active)hqWrenClassicNotes(card,false);
   hq6416CompactDensity(card,hq528Property(card.dataset.hq530Card),kind,compact);
   {
    const controls=card.querySelector('.hq-personal-controls');
@@ -13297,7 +13320,7 @@ function hq600Apply(kind){
   if(!compact)hq6420PlaceWarnings(card,kind==='dream'||currentView==='properties');
   if(kind==='dream'){const notes=card.querySelector('.hq6418-db-notes'),p=hq528Property(card.dataset.hq530Card);if(notes&&p){const html=hq6418NoteDigest(p);if(notes.innerHTML!==html)notes.innerHTML=html;}}
  }
- if(!compact)return;
+ if(!compact){hqWrenRefreshClassicNotes();return;}
  for(const card of hq530Cards(kind)){
   const p=hq528Property(card.dataset.hq530Card);if(!p)continue;
   if(!card.querySelector('.hq600-facts')){const el=document.createElement('div');el.className='hq600-facts';el.innerHTML='<button type="button" class="hq600-address" data-hq600-open="'+esc(p.id)+'">'+esc(hq6425Address(p.address))+'</button><strong class="hq600-price">'+esc(money(p.price))+'</strong><div class="hq600-city">'+esc(p.city||'')+', TX</div>'+hq6414Facts(p,'compact')+'<div class="hq600-status">'+esc(p.listingStatus||'Unverified')+' · '+esc(hq600Text(hoaSummary(p)))+' · '+esc(hq600Text(restrictionsSummary(p)))+'</div>';card.append(el)}
@@ -15856,6 +15879,46 @@ dialog.hq-wren-full-photo::backdrop{background:#030605}
 @media (orientation:landscape) and (max-width:1100px) and (max-height:600px) and (any-pointer:coarse) {
  #collectionsPage #collectionsColumns{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row!important}
  #collectionsPage #collectionsColumns>details.hq-collection-column[open]{grid-column:1/-1!important;min-width:0!important;width:100%!important}
+}
+</style>
+<style id="hq-wren-landscape-classic">
+@media (orientation:landscape) and (max-width:1100px) and (max-height:600px) and (any-pointer:coarse) {
+ body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,
+ #dreamBigPreview #dreamCards:not(.hq600-compact)>.dream-card.hq646-db-classic{
+  grid-template-columns:minmax(205px,36%) minmax(0,1fr)!important;grid-template-rows:max-content minmax(0,1fr)!important;gap:6px 8px!important;align-items:start!important;align-content:start!important;
+ }
+ body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card>.cardmain{display:contents!important}
+ body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card>.hq-card-left,
+ #dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic>.hq646-db-left{grid-column:1!important;grid-row:1!important;align-self:start!important}
+ body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card>.cardmain>.property-overview,
+ #dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic>.dream-property{grid-column:2!important;grid-row:1 / span 2!important;align-self:start!important;padding:5px!important;min-width:0!important;width:100%!important}
+ body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card>.cardmain>.card-rank-column,
+ #dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic>.dream-investment{
+  grid-column:1!important;grid-row:2!important;align-self:start!important;display:flex!important;flex-direction:column!important;gap:4px!important;min-width:0!important;width:100%!important;max-width:none!important;margin:0!important;padding:4px!important;box-sizing:border-box!important
+ }
+ body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card .hq-property-info>.hq-notes-summary,
+ #dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic .dream-property>.hq-notes-summary{order:0!important;margin:4px 0!important;width:100%!important;max-width:none!important;box-sizing:border-box!important}
+ body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card .card-rank-column>.hq6419-class-row,
+ #dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic .dream-investment>.hq6419-class-row{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:auto auto!important}
+ body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card .hq6419-class-row>.hq6415-intent,
+ #dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic .hq6419-class-row>.hq6415-intent{grid-column:1/-1!important;grid-row:1!important}
+ body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card .hq6419-class-row>.hq6414-person[data-hq6414-person="Rich"],
+ #dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic .hq6419-class-row>.hq6414-person[data-hq6414-person="Rich"]{grid-column:1!important;grid-row:2!important}
+ body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card .hq6419-class-row>.hq6414-person[data-hq6414-person="Tiffany"],
+ #dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic .hq6419-class-row>.hq6414-person[data-hq6414-person="Tiffany"]{grid-column:2!important;grid-row:2!important}
+ body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card .card-rank-column>.rankrow,
+ #dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic .dream-investment>.dream-prelim-ranking>.dream-hq-rank-row{grid-template-columns:minmax(32px,auto) repeat(4,minmax(0,1fr))!important;gap:3px!important;min-height:36px!important;padding:3px!important}
+ body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card .card-rank-column>.rankrow>*, 
+ #dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic .dream-hq-rank-row>*{min-width:0!important;max-width:100%!important}
+ body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card .card-rank-column .matchwrap,
+ #dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic .matchwrap{display:flex!important;flex-direction:column!important;gap:4px!important;margin:0!important;padding:2px 0!important;border:0!important;background:none!important;width:100%!important;min-width:0!important}
+ :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic) .matchwrap>.hq651-gvr-line{display:none!important}
+ :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic) .matchwrap>.hq659-compact-stages{display:flex!important;align-items:center;gap:4px;flex-wrap:wrap;margin:2px 0;min-width:0}
+ :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic) .matchwrap .coveragewrap{display:flex!important;flex-direction:column!important;gap:2px!important;margin:0!important;padding:0!important}
+ :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic) .matchwrap .matchtrack{order:0!important;width:100%!important;height:7px!important}
+ :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic) .matchwrap .matchlabel{order:1!important;font-size:11px!important;margin:0!important;display:flex!important;justify-content:space-between!important;gap:3px!important}
+ :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic) .matchwrap>.small,
+ :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic) .coveragelegend{display:none!important}
 }
 </style>
 </body></html>
