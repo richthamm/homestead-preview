@@ -15340,8 +15340,8 @@ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial .hq524-dr-actions>.hq494
 @media(max-width:700px){.hq660-nd-viewer .hq600-viewer-wrap{display:block}}
 </style>
 <style id="hq-wren-mobile-carousel">
-/* Wren: mobile-only property carousel layout (Regular and DREAM BIG).
-   Keep the existing DOM, photo/neighbor navigation and account controls. */
+/* Wren mobile Property Carousel — side navigation limited to the main photo.
+   ND Quick Review and desktop layouts retain Val's styles. */
 @media (max-width:700px) {
   .hq600-viewer:not(.hq660-nd-viewer)[open] {
     box-sizing:border-box!important;
@@ -15367,60 +15367,80 @@ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial .hq524-dr-actions>.hq494
     max-width:100%;
     white-space:normal!important;
   }
-  /* Adjacent properties become a compact navigation row, not side rails. */
-  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap {
-    display:grid!important;
-    grid-template-columns:repeat(2,minmax(0,1fr))!important;
-    grid-template-rows:auto auto!important;
-    gap:6px!important;
+  /* Remove the desktop three-column grid. Position the two side tiles
+     ONLY alongside the photo; all normal-flow rows span the full width. */
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer-wrap {
+    --hq-wren-side:clamp(46px,14vw,70px);
+    --hq-wren-photo-height:min(60vw,38dvh);
+    position:relative!important;
+    display:block!important;
+    box-sizing:border-box!important;
     width:100%!important;
+    max-width:100%!important;
     min-width:0!important;
-    align-items:start!important;
+    flex:0 0 auto!important;
   }
-  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>.hq600-neighbor-prev,
-  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>.hq600-neighbor-next {
-    grid-row:1!important;
-    margin:0!important;
-    align-self:stretch!important;
-    opacity:1;
-    min-width:0!important;
-    display:flex;
-  }
-  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>.hq600-neighbor-prev {grid-column:1!important}
-  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>.hq600-neighbor-next {grid-column:2!important}
-  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>aside>button,
-  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>aside>.small {
-    box-sizing:border-box;
-    width:100%;
-    min-height:48px;
-    min-width:0;
-    display:flex;
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer-wrap>.hq600-neighbor-prev,
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer-wrap>.hq600-neighbor-next {
+    position:absolute!important;
+    top:0!important;
+    bottom:auto!important;
+    width:var(--hq-wren-side)!important;
+    height:var(--hq-wren-photo-height)!important;
+    box-sizing:border-box!important;
+    display:flex!important;
     flex-direction:column;
     justify-content:center;
-    gap:1px;
-    padding:5px 8px;
-    font-size:12px;
-    line-height:1.2;
+    align-items:stretch;
+    margin:0!important;
+    padding:0!important;
+    opacity:1;
+    min-width:0!important;
+    z-index:2;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer-wrap>.hq600-neighbor-prev {left:0!important;right:auto!important}
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer-wrap>.hq600-neighbor-next {right:0!important;left:auto!important}
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer-wrap>aside>button,
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer-wrap>aside>.small {
+    box-sizing:border-box!important;
+    width:100%!important;
+    min-width:0!important;
+    min-height:44px;
+    position:relative;
+    display:flex!important;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:3px;
+    padding:4px 2px!important;
+    font-size:10px!important;
+    line-height:1.15;
+    text-align:center;
     white-space:normal;
     overflow-wrap:anywhere;
   }
-  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>aside>button>strong {
-    font-size:12px;
-    line-height:1.2;
-    overflow-wrap:anywhere;
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer-wrap>aside>button>img {
+    width:100%!important;
+    height:38px!important;
+    object-fit:cover;
+    border-radius:4px;
   }
-  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>aside>button>img,
-  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>aside>button>span:not(:first-child) {display:none!important}
-  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>.hq600-neighbor-next>button,
-  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>.hq600-neighbor-next>.small {text-align:right;align-items:flex-end}
-  /* Explicitly override the later desktop two-column minimums. */
-  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>.hq550-review-grid {
-    grid-column:1/-1!important;
-    grid-row:2!important;
+  /* Keep property name, price, acreage and rank in the accessible button
+     description, without squeezing long text into the narrow tile. */
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer-wrap>aside>button>strong,
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer-wrap>aside>button>span:not(:first-child) {
+    position:absolute!important;
+    width:1px!important;height:1px!important;
+    padding:0!important;margin:-1px!important;
+    overflow:hidden!important;clip-path:inset(50%)!important;
+    white-space:nowrap!important;border:0!important;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer-wrap>.hq550-review-grid {
     display:flex!important;
     flex-direction:column!important;
     align-items:stretch!important;
     gap:8px!important;
+    box-sizing:border-box!important;
     width:100%!important;
     max-width:100%!important;
     min-width:0!important;
@@ -15431,18 +15451,21 @@ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial .hq524-dr-actions>.hq494
   .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-info,
   .hq600-viewer:not(.hq660-nd-viewer) .hq6418-carousel-controls,
   .hq600-viewer:not(.hq660-nd-viewer) .hq551-summary {
-    box-sizing:border-box;
+    box-sizing:border-box!important;
     width:100%!important;
     max-width:100%!important;
     min-width:0!important;
     min-height:0!important;
     align-self:stretch!important;
   }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-media {position:static!important}
   .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-info {padding:0!important}
   .hq600-viewer:not(.hq660-nd-viewer) .hq550-hero {
-    width:100%!important;
-    height:min(65vw,38dvh)!important;
+    width:calc(100% - var(--hq-wren-side) - var(--hq-wren-side) - 8px)!important;
+    margin:0 auto!important;
+    height:var(--hq-wren-photo-height)!important;
     max-height:none!important;
+    align-self:center!important;
   }
   .hq600-viewer:not(.hq660-nd-viewer) .hq550-hero img {
     max-width:100%!important;
