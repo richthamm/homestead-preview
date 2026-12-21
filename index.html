@@ -9872,13 +9872,7 @@ dialog.hq528-zone-dialog .hq614-zone-head{background:#172720!important;color:#ee
 dialog.hq528-zone-dialog h2,dialog.hq528-zone-dialog p{color:#eef2eb!important}
 dialog.hq528-zone-dialog [data-zone-status]{color:#d7eab9!important}
 dialog.hq528-zone-dialog::backdrop{background:rgba(0,0,0,.75)!important}
-</style><style id="hq-wren-landscape-expanded-collections">
-@media (orientation:landscape) and (max-width:1100px) and (max-height:600px) and (any-pointer:coarse) {
- #collectionsPage #collectionsColumns{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row!important}
- #collectionsPage #collectionsColumns>details.hq-collection-column[open]{grid-column:1/-1!important;min-width:0!important;width:100%!important}
-}
-</style>
-</body></html>`;
+</style></body></html>`;
  const win=window.open('','_blank');if(!win)return alert('Allow popups to open the visit guide.');win.document.open();win.document.write(html);win.document.close();win.focus();
 }
 
@@ -15856,6 +15850,12 @@ dialog.hq-wren-full-photo::backdrop{background:#030605}
   body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card>.cardmain{grid-template-columns:minmax(0,1.13fr) minmax(220px,1fr)!important}
   body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card>.cardmain>.property-overview{grid-column:1!important;grid-row:1!important}
   body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card>.cardmain>.card-rank-column{grid-column:2!important;grid-row:1!important;margin-top:0!important}
+}
+</style>
+<style id="hq-wren-landscape-expanded-collections">
+@media (orientation:landscape) and (max-width:1100px) and (max-height:600px) and (any-pointer:coarse) {
+ #collectionsPage #collectionsColumns{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row!important}
+ #collectionsPage #collectionsColumns>details.hq-collection-column[open]{grid-column:1/-1!important;min-width:0!important;width:100%!important}
 }
 </style>
 </body></html>
