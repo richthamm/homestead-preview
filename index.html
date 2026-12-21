@@ -10134,6 +10134,20 @@ function hqDRPriorityCard(card,prop){
 }
 
 // v5.2.4 — Stage-specific DR spatial layout. Moves DOM nodes, preserving handlers.
+// Wren: landscape DR narrative content is placed beneath the two upper panels.
+function hqWrenDRText(card,enable){
+ const prior=card.hqWrenDRText;
+ if(!enable){if(prior){for(const [node,marker] of prior.moves)if(marker.parentNode)marker.replaceWith(node);prior.host.remove();delete card.hqWrenDRText;}return;}
+ if(prior)return;
+ const nodes=[...card.querySelectorAll('.hq524-dr-details .hq-property-info>.hq6418-classic-narratives,.hq524-dr-details .hq-property-info>p.note,.hq524-dr-details .hq-property-info>details.hq640-evidence,.hq524-dr-details>.hq524-dr-notes,.card-rank-column>.hq-notes-summary')];
+ if(!nodes.length)return;
+ const host=document.createElement('div');host.className='hq-wren-dr-full-text';const moves=[];
+ for(const node of nodes){const marker=document.createComment('hqWren DR text origin');node.before(marker);host.append(node);moves.push([node,marker])}
+ card.append(host);card.hqWrenDRText={host,moves};
+}
+function hqWrenRefreshDRText(){
+ for(const card of document.querySelectorAll('#cards>.card.hq524-dr-spatial'))hqWrenDRText(card,hqWrenLandscapeQuery.matches);
+}
 function hq524DecorateDRCard(card,prop){
  if(!card||card.classList.contains('hq524-dr-spatial'))return;
  const outer=card.querySelector(':scope > .hq-card-left');
@@ -10170,6 +10184,7 @@ function hq524DecorateDRCard(card,prop){
  card.insertBefore(left,outer);
  outer.remove();
  overview.remove();
+ hqWrenDRText(card,hqWrenLandscapeQuery.matches);
 }
 
 function hq4942StageCards(view){
@@ -13294,6 +13309,7 @@ function hqWrenRefreshClassicNotes(){
  }
 }
 hqWrenLandscapeQuery.addEventListener('change',hqWrenRefreshClassicNotes);
+hqWrenLandscapeQuery.addEventListener('change',hqWrenRefreshDRText);
 function hq600Apply(kind){
  const root=hq530Root(kind);if(!root||!ready)return;
  const active=hq530View()===kind,compact=active&&hq600Mode(kind)==='compact';
@@ -15919,6 +15935,25 @@ dialog.hq-wren-full-photo::backdrop{background:#030605}
  :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic) .matchwrap .matchlabel{order:1!important;font-size:11px!important;margin:0!important;display:flex!important;justify-content:space-between!important;gap:3px!important}
  :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic) .matchwrap>.small,
  :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic) .coveragelegend{display:none!important}
+}
+</style>
+<style id="hq-wren-landscape-dr-text">
+@media (orientation:landscape) and (max-width:1100px) and (max-height:600px) and (any-pointer:coarse) {
+ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial{grid-template-columns:minmax(0,1.65fr) minmax(190px,1fr)!important;grid-template-rows:max-content max-content max-content!important;align-items:start!important;align-content:start!important;gap:6px!important}
+ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial>.hq524-dr-left{grid-column:1!important;grid-row:1!important;min-width:0!important}
+ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial>.cardmain{grid-column:2!important;grid-row:1!important;min-width:0!important;padding:4px!important}
+ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial>.hq511-wide-commutes{grid-column:1/-1!important;grid-row:2!important}
+ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial>.hq-wren-dr-full-text{grid-column:1/-1!important;grid-row:3!important;width:100%!important;max-width:none!important;min-width:0!important;display:flex!important;flex-direction:column!important;gap:4px!important;padding:2px 4px!important;box-sizing:border-box!important}
+ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial .hq524-dr-top{grid-template-columns:minmax(105px,.85fr) minmax(0,1.15fr)!important;gap:6px!important}
+ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial .hq-wren-dr-full-text :is(.hq6418-classic-narratives,.hq6418-narrative,.hq-notes-summary,.hq524-dr-notes,details.hq640-evidence,p.note){width:100%!important;max-width:none!important;min-width:0!important;margin:3px 0!important;box-sizing:border-box!important}
+ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial .hq-wren-dr-full-text .hq6418-narrative-text{max-height:none!important;overflow:visible!important;overflow-wrap:anywhere!important}
+ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial .hq6425-dr-location,
+ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial .hq6425-dr-location>.hq6423-dr-warnings,
+ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial .hq6425-dr-location .hq637-stack{flex-wrap:wrap!important;min-width:0!important}
+}
+@media (orientation:landscape) and (max-width:700px) and (max-height:600px) and (any-pointer:coarse) {
+ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial{grid-template-columns:minmax(0,1fr) minmax(190px,.68fr)!important}
+ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial .hq524-dr-top{grid-template-columns:minmax(0,1fr)!important}
 }
 </style>
 </body></html>
