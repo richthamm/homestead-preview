@@ -15339,4 +15339,150 @@ body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial .hq524-dr-actions>.hq494
 .hq660-nd-viewer .hq552-rankrow.hq552-dream .dream-rank{grid-column:1/-1;min-height:24px!important}
 @media(max-width:700px){.hq660-nd-viewer .hq600-viewer-wrap{display:block}}
 </style>
+<style id="hq-wren-mobile-carousel">
+/* Wren: mobile-only property carousel layout (Regular and DREAM BIG).
+   Keep the existing DOM, photo/neighbor navigation and account controls. */
+@media (max-width:700px) {
+  .hq600-viewer:not(.hq660-nd-viewer)[open] {
+    box-sizing:border-box!important;
+    width:calc(100vw - 12px)!important;
+    max-width:calc(100vw - 12px)!important;
+    padding:8px!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    scrollbar-gutter:auto;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-head {
+    min-width:0;
+    gap:6px;
+    flex-wrap:wrap;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-head>strong {
+    flex:1 1 130px;
+    min-width:0;
+    overflow-wrap:anywhere;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-head>.btn {
+    min-height:40px!important;
+    max-width:100%;
+    white-space:normal!important;
+  }
+  /* Adjacent properties become a compact navigation row, not side rails. */
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-template-rows:auto auto!important;
+    gap:6px!important;
+    width:100%!important;
+    min-width:0!important;
+    align-items:start!important;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>.hq600-neighbor-prev,
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>.hq600-neighbor-next {
+    grid-row:1!important;
+    margin:0!important;
+    align-self:stretch!important;
+    opacity:1;
+    min-width:0!important;
+    display:flex;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>.hq600-neighbor-prev {grid-column:1!important}
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>.hq600-neighbor-next {grid-column:2!important}
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>aside>button,
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>aside>.small {
+    box-sizing:border-box;
+    width:100%;
+    min-height:48px;
+    min-width:0;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:1px;
+    padding:5px 8px;
+    font-size:12px;
+    line-height:1.2;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>aside>button>strong {
+    font-size:12px;
+    line-height:1.2;
+    overflow-wrap:anywhere;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>aside>button>img,
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>aside>button>span:not(:first-child) {display:none!important}
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>.hq600-neighbor-next>button,
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>.hq600-neighbor-next>.small {text-align:right;align-items:flex-end}
+  /* Explicitly override the later desktop two-column minimums. */
+  .hq600-viewer:not(.hq660-nd-viewer) .hq600-viewer:not(.hq660-nd-viewer)-wrap>.hq550-review-grid {
+    grid-column:1/-1!important;
+    grid-row:2!important;
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:stretch!important;
+    gap:8px!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    height:auto!important;
+    overflow:visible!important;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-media,
+  .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-info,
+  .hq600-viewer:not(.hq660-nd-viewer) .hq6418-carousel-controls,
+  .hq600-viewer:not(.hq660-nd-viewer) .hq551-summary {
+    box-sizing:border-box;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    min-height:0!important;
+    align-self:stretch!important;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq550-review-info {padding:0!important}
+  .hq600-viewer:not(.hq660-nd-viewer) .hq550-hero {
+    width:100%!important;
+    height:min(65vw,38dvh)!important;
+    max-height:none!important;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq550-hero img {
+    max-width:100%!important;
+    max-height:100%!important;
+    object-fit:contain!important;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq550-film {
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    overflow-x:auto!important;
+    overflow-y:hidden!important;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq6418-carousel-controls .hq6419-class-row {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-template-rows:auto auto!important;
+    gap:5px!important;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq6418-carousel-controls .hq6419-class-row>.hq6414-person[data-hq6414-person="Rich"] {grid-column:1!important;grid-row:2!important}
+  .hq600-viewer:not(.hq660-nd-viewer) .hq6418-carousel-controls .hq6419-class-row>.hq6414-person[data-hq6414-person="Tiffany"] {grid-column:2!important;grid-row:2!important}
+  .hq600-viewer:not(.hq660-nd-viewer) .hq6418-carousel-controls .hq6419-class-row>.hq6415-intent {grid-column:1/-1!important;grid-row:1!important}
+  .hq600-viewer:not(.hq660-nd-viewer) .hq6418-carousel-controls .hq6419-class-row select {
+    min-width:0!important;
+    width:100%!important;
+    font-size:12px!important;
+    min-height:40px!important;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq6418-carousel-controls .hq6419-class-row .hq-personal-name {font-size:12px!important}
+  .hq600-viewer:not(.hq660-nd-viewer) .hq6418-carousel-controls .hq552-rankrow,
+  .hq600-viewer:not(.hq660-nd-viewer) .hq6418-carousel-controls .hq552-rankrow.hq552-dream {
+    grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) repeat(2,minmax(36px,.9fr)) minmax(42px,1fr)!important;
+    box-sizing:border-box;
+    width:100%!important;
+  }
+  .hq600-viewer:not(.hq660-nd-viewer) .hq6418-carousel-controls .hq552-rankrow>label {font-size:12px!important;min-width:0;overflow-wrap:anywhere}
+  .hq600-viewer:not(.hq660-nd-viewer) .hq6418-carousel-controls .hq552-rankrow>input {font-size:12px!important;min-width:0}
+  .hq600-viewer:not(.hq660-nd-viewer) .hq6418-carousel-controls .hq551-actions {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:5px!important;
+  }
+}
+</style>
 </body></html>
