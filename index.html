@@ -15956,4 +15956,27 @@ dialog.hq-wren-full-photo::backdrop{background:#030605}
  body[data-hq-view="deep"] #cards>.card.hq524-dr-spatial .hq524-dr-top{grid-template-columns:minmax(0,1fr)!important}
 }
 </style>
+<style id="hq-wren-landscape-details">
+@media (orientation:landscape) and (max-width:1100px) and (max-height:600px) and (any-pointer:coarse) {
+ :is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed){grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:max-content max-content max-content max-content!important;grid-auto-rows:max-content!important;align-content:start!important;align-items:start!important;gap:5px 8px!important;overflow-y:auto!important}
+ :is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed)>.hq-detail-info{grid-column:1!important;grid-row:1!important;min-width:0!important;align-self:start!important}
+ :is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed)>.hq-detail-media{grid-column:2!important;grid-row:1 / span 2!important;position:static!important;height:auto!important;max-width:none!important;min-width:0!important;align-self:start!important;width:100%!important}
+ :is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed)>.hq-detail-right{display:contents!important}
+ :is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed)>.hq-detail-right>.hq-detail-progress{grid-column:1!important;grid-row:2!important;align-self:start!important;min-width:0!important;width:100%!important;max-width:none!important;margin:0!important;padding:3px 0!important;box-sizing:border-box!important}
+ :is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed)>.hq-detail-right>.hq-detail-notes{grid-column:1/-1!important;grid-row:3!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;align-self:start!important;width:100%!important;min-width:0!important;margin:0!important}
+ :is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed)>.hq-detail-toolbar{grid-column:1/-1!important;grid-row:4!important;min-width:0!important}
+ :is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed) .hq-detail-progress>.matchwrap{display:flex!important;flex-direction:column!important;gap:4px!important;margin:0!important;padding:2px 0!important;border:0!important;background:none!important;width:100%!important;min-width:0!important}
+ :is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed) .hq-detail-progress .matchwrap>.hq651-gvr-line{display:none!important}
+ :is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed) .hq-detail-progress .matchwrap>.hq659-compact-stages{display:flex!important;align-items:center;gap:4px;flex-wrap:wrap;margin:2px 0;min-width:0}
+ :is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed) .hq-detail-progress .matchwrap .coveragewrap{display:flex!important;flex-direction:column!important;gap:2px!important;margin:0!important;padding:0!important}
+ :is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed) .hq-detail-progress .matchwrap .matchtrack{order:0!important;width:100%!important;height:7px!important}
+ :is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed) .hq-detail-progress .matchwrap .matchlabel{order:1!important;font-size:11px!important;margin:0!important;display:flex!important;justify-content:space-between!important;gap:3px!important}
+ :is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed) .hq-detail-progress .matchwrap>.small,
+ :is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed) .hq-detail-progress .coveragelegend{display:none!important}
+ /* Same short labels used on Compact; original text and ARIA remain intact. */
+ :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic,:is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed) .hq-detail-progress) .matchwrap>.coveragewrap>.matchlabel>span{font-size:0!important}
+ :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic,:is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed) .hq-detail-progress) .matchwrap>.coveragewrap:first-child>.matchlabel>span::after{content:"Topics Covered";font-size:11px}
+ :is(body[data-hq-view="properties"] #cards:not(.hq600-compact)>.card,#dreamBigPreview #dreamCards:not(.hq600-compact)>.hq646-db-classic,:is(body.hq-details-active:not(.hq-finals-dossier) #propertyDetails>.hq-detail-fixed,.hq640-dream .hq-detail-fixed) .hq-detail-progress) .matchwrap>.coveragewrap:nth-child(2)>.matchlabel>span::after{content:"Overall Match";font-size:11px}
+}
+</style>
 </body></html>
