@@ -135,18 +135,26 @@ function factTile(n,l){return '<div class="facttile"><b>'+esc(n??'—')+'</b><sp
 function detailFields(x){return Object.entries(x||{}).filter(([k,v])=>!/(?:^|\b)(?:source|metadata|review date|research basis|url)(?:\b|$)/i.test(labelKey(k))&&cleanConsumer(v)).map(([k,v])=>'<article class="detailbox"><h4>'+esc(labelKey(k))+'</h4><p>'+esc(cleanConsumer(v))+'</p></article>').join('')}
 function exploreBuyerView(p){
  const n=p?.hqBuyerNarrative;
- if(n&&['original','excerpt','unavailable'].includes(n.aboutKind))return n;
+ if(n&&['original','excerpt','seller-summary','unavailable'].includes(n.aboutKind)){
+  const summary=String(n.summary||'').trim();
+  // The host combines legacy observations before sending; defensively combine any old standalone payload.
+  const norm=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const chunks=v=>String(v||'').split(/(?<=[.!?])\s+(?=[A-Z0-9])|\n+/).map(t=>t.trim()).filter(Boolean);
+  const existing=new Set(chunks(summary).map(norm));
+  const extra=chunks(n.standout).filter(t=>{let key=norm(t);if(!key||existing.has(key)||norm(summary).includes(key))return false;existing.add(key);return true;});
+  return {...n,summary:[summary,...extra].filter(Boolean).join('\n'),standout:''};
+ }
  return {about:p.about||'',aboutKind:'unavailable',aboutSource:p.listing||'',summary:p.overview||p.blurb||'',standout:'',rental:''};
 }
-function exploreBuyerLabel(kind){return kind==='original'?'Saved original listing description':kind==='excerpt'?'Seller description excerpt':'Saved property facts · original seller wording unavailable'}
+function exploreBuyerLabel(kind){return kind==='original'?'Saved original listing description':kind==='excerpt'?'Seller description excerpt':kind==='seller-summary'?'Seller’s property description (summarized)':'Saved property facts · original seller wording unavailable'}
 function exploreBuyerLink(p,v){return '';}
 function overall(p){
  const v=exploreBuyerView(p),link=exploreBuyerLink(p,v);
  // Preserve authorized saved seller language exactly; the host already enforces excerpt length and fact provenance.
- const about=v.aboutKind==='unavailable'?cleanConsumer(v.about):String(v.about||'').trim();
+ const about=v.aboutKind==='unavailable'||v.aboutKind==='seller-summary'?cleanConsumer(v.about):String(v.about||'');
  const section=(title,txt,cls='')=>cleanConsumer(txt)?'<article class="detailbox wide-detail '+cls+'"><h3>'+title+'</h3><p class="about-copy">'+esc(cleanConsumer(txt))+'</p></article>':'';
  const income=p.income||{},support=Object.keys(income).length?'<details class="detailbox"><summary>Rental &amp; ownership supporting information</summary><div class="detailgrid">'+detailFields(income)+'</div></details>':'';
- return '<div id="aboutBlock" class="detailbox" style="padding:18px;scroll-margin-top:120px"><div class="proptop">PROPERTY OVERVIEW</div><h2 class="about-header">About Property</h2><p class="dim">'+esc(exploreBuyerLabel(v.aboutKind))+'</p><p class="about-copy">'+esc(about||'Original seller description is not available. See the listing or property details.')+'</p>'+(link?'<p class="about-source">'+link+'</p>':'')+'</div><div class="detailgrid">'+section('What Stands Out',v.standout,'buyer-standout')+section('HQ Summary',v.summary)+section('Rental Information',v.rental)+alertsMarkup(p)+(p.travel||[]).map(r=>'<article class="detailbox"><h4>'+esc(r.name)+'</h4><p><b>'+esc(r.minutes??'—')+' min</b> · '+esc(r.miles??'—')+' mi</p></article>').join('')+'</div><h3 style="margin:19px 0 8px">Property details</h3><div class="detailgrid">'+detailFields(p.structures)+'</div>'+support;
+ return '<div id="aboutBlock" class="detailbox" style="padding:18px;scroll-margin-top:120px"><div class="proptop">PROPERTY OVERVIEW</div><h2 class="about-header">About Property</h2><p class="dim">'+esc(exploreBuyerLabel(v.aboutKind))+'</p><p class="about-copy">'+esc(about||'Original seller description is not available. See the listing or property details.')+'</p>'+(link?'<p class="about-source">'+link+'</p>':'')+'</div><div class="detailgrid">'+section('HQ Summary',v.summary)+section('Rental Information',v.rental)+alertsMarkup(p)+(p.travel||[]).map(r=>'<article class="detailbox"><h4>'+esc(r.name)+'</h4><p><b>'+esc(r.minutes??'—')+' min</b> · '+esc(r.miles??'—')+' mi</p></article>').join('')+'</div><h3 style="margin:19px 0 8px">Property details</h3><div class="detailgrid">'+detailFields(p.structures)+'</div>'+support;
 }
 const catMeta={
  'overall outlook':['Overall outlook','#c7ddab'],'recreation':['Recreation','#5ad2ed'],'daily driving':['Daily Driving','#7badf8'],'privacy':['Privacy','#d6b7ff'],'future growth':['Future Growth','#f6b56b'],'motorcycling':['Motorcycling','#b8ef62'],'woodworking':['Woodworking & Craftsmanship','#f8b45f'],'gardening':['Gardening','#e0e47b'],'homesteading':['Homesteading','#85d8a3'],'rentals':['Village & Rental Development','#b3e478'],'family':['Family & Entertaining','#f2a6b4'],'constraints':['Constraints','#ea8c83']};
