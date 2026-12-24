@@ -53,6 +53,21 @@ dialog{width:min(1240px,calc(100vw - 24px));max-height:calc(100dvh - 22px)}.moda
  .map-shell{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}.map-area{grid-template-columns:minmax(0,1fr)}.mapcanvas{height:240px}
 }
 
+
+/* Grouped Explore details: short specs share a row; long specs span available width. */
+.explore-spec-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.explore-spec-group{min-width:0;margin:0!important;overflow-wrap:anywhere;padding:13px}
+.explore-spec-large{grid-column:1/-1}
+.explore-spec-group h3{color:var(--green);font-size:17px;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.explore-spec-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:0}
+.explore-spec-large .explore-spec-items{grid-template-columns:repeat(3,minmax(0,1fr))}
+.explore-spec-item{min-width:0}
+.explore-spec-item dt{font-weight:750;color:#e2eddb;font-size:13px;margin:0 0 2px}
+.explore-spec-item dd{margin:0;font-size:14px;line-height:1.4;color:#d1ded1;overflow-wrap:anywhere}
+.explore-spec-wide{grid-column:1/-1}
+@media(max-width:760px){.explore-spec-groups{grid-template-columns:minmax(0,1fr)}.explore-spec-large .explore-spec-items{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){.explore-spec-items{gap:8px}.explore-spec-item dt{font-size:12px}.explore-spec-item dd{font-size:13px}}
+
 </style></head><body>
 <header><div class="bar"><div class="brand"><div class="logo" aria-hidden="true">⌂</div><div><strong>Homestead HQ</strong><small>Rich &amp; Tiffany · HQ Preview</small></div></div><div class="toggle"><button id="full" aria-pressed="false">Main HQ</button><button id="explore" aria-pressed="true">Explore Mode</button><button id="titleRecentBtn" aria-pressed="false">What’s Changed</button></div><div class="person"><label class="label" for="person">Viewing as</label><select id="person"><option>Tiffany</option><option>Rich</option></select></div></div></header>
 <main id="main">
@@ -191,13 +206,30 @@ function exploreBuyerView(p){
 }
 function exploreBuyerLabel(kind){return kind==='original'?'Saved original listing description':kind==='excerpt'?'Seller description excerpt':kind==='seller-summary'?'Seller’s property description (summarized)':'Saved property facts · original seller wording unavailable'}
 function exploreBuyerLink(p,v){return '';}
+
+/* Property information uses one card per major category, rather than a card per fact. */
+function groupedPropertyDetails(x){
+ const groups=new Map();
+ for(const [k,v] of Object.entries(x||{})){
+  const pieces=String(k).split(' · '),group=pieces.length>1?pieces.shift():'Property features',label=labelKey(pieces.join(' · ')),val=cleanConsumer(v);
+  if(!val||/(?:^|\b)(?:source|metadata|review date|research basis|url)(?:\b|$)/i.test(label))continue;
+  if(!groups.has(group))groups.set(group,[]);groups.get(group).push({label,val});
+ }
+ const preferred=['Interior','Exterior','Garage & Workshop','Land','Utilities & Infrastructure','Guest & Rental','Financial'];
+ const entries=[...groups].sort((a,b)=>(preferred.includes(a[0])?preferred.indexOf(a[0]):99)-(preferred.includes(b[0])?preferred.indexOf(b[0]):99));
+ return entries.map(([name,items])=>{
+  const large=items.length>=7||items.reduce((n,r)=>n+r.val.length,0)>360;
+  return '<article class="detailbox explore-spec-group'+(large?' explore-spec-large':'')+'"><h3>'+esc(name)+'</h3><dl class="explore-spec-items">'+items.map(({label,val})=>'<div class="explore-spec-item'+((label.length+val.length>88||val.length>70)?' explore-spec-wide':'')+'"><dt>'+esc(label)+'</dt><dd>'+esc(val)+'</dd></div>').join('')+'</dl></article>';
+ }).join('');
+}
+
 function overall(p){
  const v=exploreBuyerView(p),link=exploreBuyerLink(p,v);
  // Preserve authorized saved seller language exactly; the host already enforces excerpt length and fact provenance.
  const about=v.aboutKind==='unavailable'||v.aboutKind==='seller-summary'?cleanConsumer(v.about):String(v.about||'');
  const section=(title,txt,cls='')=>cleanConsumer(txt)?'<article class="detailbox wide-detail '+cls+'"><h3>'+title+'</h3><p class="about-copy">'+esc(cleanConsumer(txt))+'</p></article>':'';
  const income=p.income||{},support=Object.keys(income).length?'<details class="detailbox"><summary>Rental &amp; ownership supporting information</summary><div class="detailgrid">'+detailFields(income)+'</div></details>':'';
- return '<div id="aboutBlock" class="detailbox" style="padding:18px;scroll-margin-top:120px"><div class="proptop">PROPERTY OVERVIEW</div><h2 class="about-header">About Property</h2><p class="dim">'+esc(exploreBuyerLabel(v.aboutKind))+'</p><p class="about-copy">'+esc(about||'Original seller description is not available. See the listing or property details.')+'</p>'+(link?'<p class="about-source">'+link+'</p>':'')+'</div><div class="detailgrid">'+section('HQ Summary',v.summary)+section('Rental Information',v.rental)+alertsMarkup(p)+(p.travel||[]).map(r=>'<article class="detailbox"><h4>'+esc(r.name)+'</h4><p><b>'+esc(r.minutes??'—')+' min</b> · '+esc(r.miles??'—')+' mi</p></article>').join('')+'</div><h3 style="margin:19px 0 8px">Property details</h3><div class="detailgrid">'+detailFields(p.structures)+'</div>'+support;
+ return '<div id="aboutBlock" class="detailbox" style="padding:18px;scroll-margin-top:120px"><div class="proptop">PROPERTY OVERVIEW</div><h2 class="about-header">About Property</h2><p class="dim">'+esc(exploreBuyerLabel(v.aboutKind))+'</p><p class="about-copy">'+esc(about||'Original seller description is not available. See the listing or property details.')+'</p>'+(link?'<p class="about-source">'+link+'</p>':'')+'</div><div class="detailgrid">'+section('HQ Summary',v.summary)+section('Rental Information',v.rental)+alertsMarkup(p)+(p.travel||[]).map(r=>'<article class="detailbox"><h4>'+esc(r.name)+'</h4><p><b>'+esc(r.minutes??'—')+' min</b> · '+esc(r.miles??'—')+' mi</p></article>').join('')+'</div><h3 style="margin:19px 0 8px">Property details</h3><div class="explore-spec-groups">'+groupedPropertyDetails(p.structures)+'</div>'+support;
 }
 const catMeta={
  'overall outlook':['Overall outlook','#c7ddab'],'recreation':['Recreation','#5ad2ed'],'daily driving':['Daily Driving','#7badf8'],'privacy':['Privacy','#d6b7ff'],'future growth':['Future Growth','#f6b56b'],'motorcycling':['Motorcycling','#b8ef62'],'woodworking':['Woodworking & Craftsmanship','#f8b45f'],'gardening':['Gardening','#e0e47b'],'homesteading':['Homesteading','#85d8a3'],'rentals':['Village & Rental Development','#b3e478'],'family':['Family & Entertaining','#f2a6b4'],'constraints':['Constraints','#ea8c83']};
