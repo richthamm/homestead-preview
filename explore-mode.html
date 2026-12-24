@@ -94,6 +94,35 @@ dialog{width:min(1240px,calc(100vw - 24px));max-height:calc(100dvh - 22px)}.moda
 @media(max-width:620px){.fav-lists{grid-template-columns:minmax(0,1fr)}.fav-group{padding:9px}.bar .person{flex-wrap:wrap}.modalhead .couch-header-actions{gap:4px}.modalhead .couch-toggle{font-size:11px;padding:6px}.modalhead strong{min-width:0;overflow-wrap:anywhere}}
 @media(max-width:359px){.modalhead .couch-header-actions{flex-direction:column;align-items:stretch}.modalhead .couch-header-actions button{min-height:32px}}
 
+
+/* Favorites: desktop preserves the three Main HQ groups, phone uses independent disclosures. */
+.fav-group .fav-accordion{display:none}
+.fav-group .fav-heading-label{display:inline}
+.fav-group .fav-chevron{font-size:15px;transition:transform .15s ease;align-self:center}
+.fav-group[data-expanded=true] .fav-chevron{transform:rotate(180deg)}
+.fav-groups{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fav-group[data-fav-group=rich]{grid-row:1;grid-column:1}
+.fav-group[data-fav-group=mutual]{grid-row:1;grid-column:2}
+.fav-group[data-fav-group=tiffany]{grid-row:1;grid-column:3}
+.fav-groups .fav-lists{grid-template-columns:minmax(0,1fr)}
+.fav-groups .fav-cards,.fav-group[data-fav-group=mutual] .fav-cards{grid-template-columns:minmax(0,1fr)}
+main.explore-faves-mode{max-width:1800px}
+@media(min-width:1660px){.fav-groups .fav-lists:not(.fav-one-list){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:950px), (pointer:coarse) and (max-width:1100px), (orientation:landscape) and (max-height:550px) and (max-width:1100px){
+ .fav-groups{grid-template-columns:minmax(0,1fr);gap:9px}
+ .fav-group[data-fav-group]{grid-row:auto;grid-column:1;padding:8px 10px}
+ .fav-group h3{margin:0}
+ .fav-group .fav-heading-label{display:none}
+ .fav-group .fav-accordion{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:9px 11px;border-radius:9px;min-height:44px;color:var(--green);background:#23352a}
+ .fav-group[data-expanded=true] h3{margin-bottom:9px}
+ .fav-group[data-expanded=false] .fav-lists{display:none}
+ .fav-group[data-expanded=true] .fav-lists{display:grid}
+ .fav-group .fav-lists{grid-template-columns:minmax(0,1fr)}
+}
+@media(orientation:landscape) and (min-width:621px) and (max-height:550px) and (max-width:1100px){
+ .fav-group .fav-lists:not(.fav-one-list){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 </style></head><body>
 <header><div class="bar"><div class="brand"><div class="logo" aria-hidden="true">⌂</div><div><strong>Homestead HQ</strong><small>Rich &amp; Tiffany · HQ Preview</small></div></div><div class="toggle"><button id="full" aria-pressed="false">Main HQ</button><button id="explore" aria-pressed="true">Explore Mode</button><button id="titleRecentBtn" aria-pressed="false">What’s Changed</button></div><div class="person"><label class="label" for="person">Viewing as</label><select id="person"><option>Tiffany</option><option>Rich</option></select><button type="button" class="couch-toggle" data-couch-toggle hidden aria-pressed="false">🛋️ Couch: Off</button></div></div></header>
 <main id="main">
@@ -111,7 +140,7 @@ dialog{width:min(1240px,calc(100vw - 24px));max-height:calc(100dvh - 22px)}.moda
 let props=[]; const unusedData=null, unusedMap=null, $=id=>document.getElementById(id), money=n=>n==null?'Price unverified':new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n), esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let seed={};
 let state={person:'Tiffany',couch:{available:false,enabled:false},favorites:{Tiffany:[],Rich:[]},notes:{Tiffany:{},Rich:{}},photoHL:{Tiffany:{},Rich:{}}};const pending=new Map(),noteDrafts=new Map();let hlDraft=null,couchPending=false;
-let filter='all',scope='all',compare=[],current=null,photo=0,tab='overview',onlyHL=false,map=null,mapGroup=null,mapBase=null,mapLayer=null,mapEntries={},mapCategory='',selectedMap='',routeSeq=0,mapsCache={};const prop=id=>props.find(p=>p.id===id);
+let filter='all',scope='all',favExpanded={mutual:true,rich:false,tiffany:false},compare=[],current=null,photo=0,tab='overview',onlyHL=false,map=null,mapGroup=null,mapBase=null,mapLayer=null,mapEntries={},mapCategory='',selectedMap='',routeSeq=0,mapsCache={};const prop=id=>props.find(p=>p.id===id);
 // All edits are sent through the signed-in parent HQ; apply only its acknowledged state.
 const parentOrigin=location.origin;
 function ask(action,id,extra={}){parent.postMessage({hqExploreBridge:1,action,id,...extra},parentOrigin)}
@@ -226,16 +255,16 @@ function groupedFavorites(rows){
  const categories=[['mutual','Mutual Favorites'],['rich',"Rich’s Favorites"],['tiffany',"Tiffany’s Favorites"]];
  return '<div class="fav-groups">'+categories.map(([k,label])=>{
   const items=rows.filter(p=>favoriteGroup(p)===k);
-  return '<section class="fav-group" data-fav-group="'+k+'"><h3>'+esc(label)+' ('+items.length+')</h3><div class="fav-lists'+(filter==='all'?'':' fav-one-list')+'">'+['Regular','Dream Big'].filter(list=>filter==='all'||list===filter).map(list=>{
+  const heading=label+' ('+items.length+')', expanded=!!favExpanded[k];return '<section class="fav-group" data-fav-group="'+k+'" data-expanded="'+expanded+'"><h3><span class="fav-heading-label">'+esc(heading)+'</span><button type="button" class="fav-accordion" data-fav-toggle="'+k+'" aria-controls="fav-body-'+k+'" aria-expanded="'+expanded+'"><span>'+esc(heading)+'</span><span class="fav-chevron" aria-hidden="true">⌄</span></button></h3><div id="fav-body-'+k+'" class="fav-lists'+(filter==='all'?'':' fav-one-list')+'">'+['Regular','Dream Big'].filter(list=>filter==='all'||list===filter).map(list=>{
    const group=items.filter(p=>p.section===list);return '<div class="fav-lane" data-fav-list="'+esc(list)+'"><h4>'+esc(list==='Dream Big'?'DREAM BIG':list)+' ('+group.length+')</h4><div class="fav-cards">'+(group.length?group.map(propertyCard).join(''):'<div class="empty">No favorites in this list.</div>')+'</div></div>'
   }).join('')+'</div></section>';
  }).join('')+'</div>';
 }
 function render(){
- updateCounts();updateCouchButtons();$('allHomesBack').hidden=scope==='all';
+ updateCounts();updateCouchButtons();$('main').classList.toggle('explore-faves-mode',scope==='fav');$('allHomesBack').hidden=scope==='all';
  const allFilter=document.querySelector('[data-filter="all"]');if(allFilter)allFilter.textContent=scope==='fav'?'All favorites':scope==='queue'?'All inquiries':'All homes';
  $('listTitle').textContent=scope==='queue'?'Serious Inquiry':scope==='fav'?'Favorites':'Discover your next home';
- $('listSubtitle').textContent=scope==='queue'?'Properties you or your partner have selected for War Council and further review.':scope==='fav'?'Mutual favorites first, then Rich’s and Tiffany’s individual choices.':'Start with what you love. Investigate what matters.';
+ $('listSubtitle').textContent=scope==='queue'?'Properties you or your partner have selected for War Council and further review.':scope==='fav'?'Your individual choices and mutual favorites, shared with Main HQ.':'Start with what you love. Investigate what matters.';
  document.querySelectorAll('[data-filter]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.filter===filter));
  let q=$('search').value.toLowerCase(),a=props.filter(p=>(filter==='all'||p.section===filter)&&(scope!=='fav'||favoriteGroup(p))&&(scope!=='queue'||isInquiry(p))&&[p.address,p.city,...(p.highlights||[])].join(' ').toLowerCase().includes(q));
  let s=$('sort').value;if(s==='price')a.sort((a,b)=>(a.price??Infinity)-(b.price??Infinity));if(s==='acres')a.sort((a,b)=>(b.acres??0)-(a.acres??0));if(s==='commute')a.sort((a,b)=>(a.commute??99999)-(b.commute??99999));
@@ -415,13 +444,14 @@ async function focusMap(id){if(!map||!mapEntries[id])return;let r=mapEntries[id]
 function popup(title,html){disposeMap();current=null;$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('dialog').showModal()}
 function showCompare(){if(compare.length!==2)return;let a=compare.map(prop);popup('Compare your homes','<p class="dim" style="margin-bottom:12px">See tradeoffs without turning the decision into a scorecard.</p><div class="comparegrid">'+a.map(p=>'<div class="comparecol">'+img(p)+'<h3>'+esc(p.address)+'</h3><div class="price">'+money(p.price)+'</div><div class="comparison"><span>Land</span><b>'+p.acres+' acres</b></div><div class="comparison"><span>Work drive</span><b>'+(p.commute==null?'Drive unverified':p.commute+' min to Kerrville VA')+'</b></div><div class="comparison"><span>Appeal</span>'+esc(cleanConsumer(p.blurb))+'</div>'+alertsMarkup(p)+'<button data-open="'+esc(p.id)+'" style="width:100%;margin-top:10px">Explore home</button></div>').join('')+'</div><div class="detailbox"><h3>Difference at a glance</h3><p>'+esc(a.some(p=>p.price==null)?'At least one price is unverified.':a[0].price===a[1].price?'Same saved asking price.':(a[0].price<a[1].price?a[0].address:a[1].address)+' costs '+money(Math.abs(a[0].price-a[1].price))+' less at the saved asking price.')+' '+esc(a.some(p=>p.commute==null)?'At least one commute is unverified.':a[0].commute===a[1].commute?'Same modeled commute.':(a[0].commute<a[1].commute?a[0].address:a[1].address)+' is '+Math.abs(a[0].commute-a[1].commute)+' minutes closer to Kerrville VA.')+'</p></div>')}
 $('recentBtn').onclick=$('titleRecentBtn').onclick=()=>ask('whatsChanged');
-$('allHomesBack').onclick=()=>showScope('all');$('explore').onclick=()=>showScope('all');$('full').onclick=()=>ask('close');$('queueBtn').onclick=()=>showScope('queue');$('savedBtn').onclick=()=>showScope('fav');$('search').oninput=render;$('sort').onchange=render;$('compareOpen').onclick=showCompare;$('compareClear').onclick=()=>{compare=[];render()};$('close').onclick=()=>$('dialog').close();$('dialog').addEventListener('close',()=>{disposeMap();render()});$('dialog').addEventListener('click',e=>{if(e.target===$('dialog'))$('dialog').close()});
+$('allHomesBack').onclick=()=>showScope('all');$('explore').onclick=()=>showScope('all');$('full').onclick=()=>ask('close');$('queueBtn').onclick=()=>showScope('queue');$('savedBtn').onclick=()=>showScope('fav');$('search').oninput=()=>{if(scope==='fav'&&$('search').value.trim()){const q=$('search').value.toLowerCase();for(const p of props)if(favoriteGroup(p)&&[p.address,p.city,...(p.highlights||[])].join(' ').toLowerCase().includes(q))favExpanded[favoriteGroup(p)]=true}render()};$('sort').onchange=render;$('compareOpen').onclick=showCompare;$('compareClear').onclick=()=>{compare=[];render()};$('close').onclick=()=>$('dialog').close();$('dialog').addEventListener('close',()=>{disposeMap();render()});$('dialog').addEventListener('click',e=>{if(e.target===$('dialog'))$('dialog').close()});
 document.addEventListener('focusout',e=>{if(e.target.matches('[data-preference]')&&!$('dialog').open)setTimeout(()=>{if(!document.activeElement?.matches('[data-preference]'))render()},0)});
 document.addEventListener('input',e=>{if(!current)return;if(e.target.dataset.noteInput&&canEditWho(e.target.dataset.noteInput)){const who=e.target.dataset.noteInput,k=noteKey(current.id,who),old=noteDrafts.get(k);noteDrafts.set(k,{expected:old?.expected??state.notes[who][current.id]??'',value:e.target.value})}if(e.target.id==='hlText'&&hlDraft)hlDraft.value=e.target.value});
 document.addEventListener('change',e=>{if(e.target.id==='hlKind'&&hlDraft)hlDraft.kind=e.target.value;let sel=e.target.closest('[data-preference]');if(!sel)return;const p=prop(sel.dataset.preference),value=sel.value,who=sel.dataset.who||state.person;if(!p||!preferences.includes(value)||!canEditWho(who))return;sel.value=prefOf(p,who);if(value!==prefOf(p,who))mutate('preference',p.id,{who,value})});
 document.addEventListener('click',e=>{
  let b=e.target.closest('button,[data-open]');if(!b)return;let d=b.dataset;
  if(d.couchToggle!==undefined){requestCouch();return}
+ if(d.favToggle&&Object.hasOwn(favExpanded,d.favToggle)){const k=d.favToggle,group=b.closest('[data-fav-group]');favExpanded[k]=!favExpanded[k];b.setAttribute('aria-expanded',String(favExpanded[k]));if(group)group.dataset.expanded=String(favExpanded[k]);return}
  if(d.filter){filter=d.filter;render()}
  if(d.open){if($('dialog').open)$('dialog').close();openProperty(d.open)}
  if(d.inquiry){let p=prop(d.inquiry);if(p)mutate('inquiry',p.id,{value:!isInquiry(p)})}
