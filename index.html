@@ -9419,7 +9419,7 @@ async function hqBuyerImport(data){
   const [main,dream]=await hq5261ReadSweepStores(),stores={regular:decodeSharedFromFirestore(cloneResearch(main.properties)),dream:dream.properties};
   const all=Object.entries(stores).flatMap(([store,ps])=>ps.map(p=>({store,p})));
   for(const row of rows)hqBuyerPlanOne(row,hq63Identity(row,all,row.store,'existing'));
-  const counts=['original','excerpt','unavailable'].map(kind=>kind+': '+rows.filter(r=>r.narrative.aboutKind===kind).length).join(' · ');
+  const counts=['original','seller-summary','excerpt','unavailable'].map(kind=>kind+': '+rows.filter(r=>r.narrative.aboutKind===kind).length).join(' · ');
   if(!await hq545Confirm(op,'Update buyer narratives for '+rows.length+' existing properties?\n'+counts+'\nOnly the new buyer narrative field is changed. Previous seller wording, grades, ranks, notes, galleries and other research remain intact. Archived records are skipped. Live uses its existing display until the Preview release is promoted.'))return;
   for(let i=0;i<rows.length;i+=10){
    if(me?.uid!==uid||!ready||dirtyShared||dirtyMine||saveBusy||ratingsDirty||ratingsBusy||hq530DreamJobs.size||hq530PartnerJob)throw Error('Session or pending changes changed; resume after syncing.');
