@@ -68,37 +68,99 @@ dialog{width:min(1240px,calc(100vw - 24px));max-height:calc(100dvh - 22px)}.moda
 @media(max-width:760px){.explore-spec-groups{grid-template-columns:minmax(0,1fr)}.explore-spec-large .explore-spec-items{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:360px){.explore-spec-items{gap:8px}.explore-spec-item dt{font-size:12px}.explore-spec-item dd{font-size:13px}}
 
+
+/* Shared favorites and owner-authorized Couch Mode. */
+[hidden]{display:none!important}
+.couch-toggle{min-height:38px;padding:7px 10px;font-size:12px;white-space:nowrap}
+.couch-toggle[aria-pressed=true]{background:var(--lime);color:#17251a}
+.couch-pref-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0;width:100%}
+.actions>.couch-pref-pair{grid-column:1/-1}
+.actions>.couch-pref-pair+.inquiry-action{grid-column:1/-1}
+.photo-tools>.couch-pref-pair{flex:1 1 100%}.couch-pref-pair .preference-control{min-width:0!important}
+.couch-note-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.modalhead .couch-header-actions{display:flex;align-items:center;gap:6px;flex:none}
+.fav-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.fav-group{min-width:0;background:#17251e;border:1px solid var(--line);border-radius:13px;padding:12px}
+.fav-group[data-fav-group=mutual]{grid-column:1/-1;border-color:#78926b}
+.fav-group h3{color:var(--green);font-size:19px;margin-bottom:10px}
+.fav-lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.fav-lists.fav-one-list{grid-template-columns:minmax(0,1fr)}.fav-lane{min-width:0}.fav-lane h4{font-size:13px;color:var(--muted);margin:0 0 8px}
+.fav-cards{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.fav-group[data-fav-group=mutual] .fav-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.fav-cards .info{padding:12px;min-width:0}.fav-cards .blurb{font-size:13px}
+.fav-cards .actions .inquiry-action{white-space:normal;min-width:0}
+.fav-cards .empty{padding:10px;font-size:13px;overflow-wrap:anywhere}
+@media(max-width:1050px){.fav-groups{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){.fav-lists{grid-template-columns:minmax(0,1fr)}.fav-group{padding:9px}.bar .person{flex-wrap:wrap}.modalhead .couch-header-actions{gap:4px}.modalhead .couch-toggle{font-size:11px;padding:6px}.modalhead strong{min-width:0;overflow-wrap:anywhere}}
+@media(max-width:359px){.modalhead .couch-header-actions{flex-direction:column;align-items:stretch}.modalhead .couch-header-actions button{min-height:32px}}
+
 </style></head><body>
-<header><div class="bar"><div class="brand"><div class="logo" aria-hidden="true">⌂</div><div><strong>Homestead HQ</strong><small>Rich &amp; Tiffany · HQ Preview</small></div></div><div class="toggle"><button id="full" aria-pressed="false">Main HQ</button><button id="explore" aria-pressed="true">Explore Mode</button><button id="titleRecentBtn" aria-pressed="false">What’s Changed</button></div><div class="person"><label class="label" for="person">Viewing as</label><select id="person"><option>Tiffany</option><option>Rich</option></select></div></div></header>
+<header><div class="bar"><div class="brand"><div class="logo" aria-hidden="true">⌂</div><div><strong>Homestead HQ</strong><small>Rich &amp; Tiffany · HQ Preview</small></div></div><div class="toggle"><button id="full" aria-pressed="false">Main HQ</button><button id="explore" aria-pressed="true">Explore Mode</button><button id="titleRecentBtn" aria-pressed="false">What’s Changed</button></div><div class="person"><label class="label" for="person">Viewing as</label><select id="person"><option>Tiffany</option><option>Rich</option></select><button type="button" class="couch-toggle" data-couch-toggle hidden aria-pressed="false">🛋️ Couch: Off</button></div></div></header>
 <main id="main">
 <section class="hero"><div class="herotext"><div class="eyebrow">Your Hill Country house hunt</div><h1>Find the place<br>that feels like home.</h1><p>Explore the views, imagine life there and save the homes you want to look at together. The deeper research is always within reach.</p><button class="primary" onclick="document.getElementById('properties').scrollIntoView()">Explore properties</button></div><div class="heroimg"><img id="heroPhoto" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Hill_Country_Sunrise_-_Enchanted_Rock%2C_Texas_%2850756054336%29.jpg/1280px-Hill_Country_Sunrise_-_Enchanted_Rock%2C_Texas_%2850756054336%29.jpg" referrerpolicy="no-referrer" alt="Pink sunrise over rolling Texas Hill Country"><div class="caption">Hill Country · Enchanted Rock</div></div></section>
-<div class="catchup"><button id="recentBtn"><span class="glyph">◷</span><div><strong>What's changed</strong><small>Saved listing and research activity</small></div></button><button id="queueBtn"><span class="glyph">★</span><div><strong>Serious Inquiry <span id="queueCount" style="display:inline">(0)</span></strong><small>Properties for War Council</small></div></button><button id="savedBtn"><span class="glyph">♥</span><div><strong>My favorites <span id="favCount" style="display:inline">(0)</span></strong><small>Your own shortlist</small></div></button></div>
+<div class="catchup"><button id="recentBtn"><span class="glyph">◷</span><div><strong>What's changed</strong><small>Saved listing and research activity</small></div></button><button id="queueBtn"><span class="glyph">★</span><div><strong>Serious Inquiry <span id="queueCount" style="display:inline">(0)</span></strong><small>Properties for War Council</small></div></button><button id="savedBtn"><span class="glyph">♥</span><div><strong>Favorites <span id="favCount" style="display:inline">(0)</span></strong><small>Mutual favorites and both shortlists</small></div></button></div>
 <div class="fullonly"><div class="fulltools"><span class="tag">Regular &amp; Dream Big</span><span class="tag">GVR / DR</span><span class="tag">Grades &amp; evidence</span><span class="tag">Personal notes</span><span class="tag">Explore &amp; Plan</span></div><p class="dim">Use Main HQ to access the full research and worklists.</p></div>
 <div id="queuePanel" hidden class="queue"></div>
 <section id="properties"><div class="sectionhead"><div><h2 id="listTitle">Discover your next home</h2><p id="listSubtitle">Start with what you love. Investigate what matters.</p></div><span id="shown" class="dim"></span></div>
-<div class="controls"><input class="search" id="search" placeholder="Search address or town" aria-label="Search address or town"><button data-filter="all" aria-pressed="true">All homes</button><button data-filter="Regular" aria-pressed="false">Regular</button><button data-filter="Dream Big" aria-pressed="false">Dream Big</button><select id="sort" aria-label="Sort properties"><option value="recommended">Featured</option><option value="price">Price: low to high</option><option value="acres">Acres: most first</option><option value="commute">Shortest work drive</option></select></div>
+<div class="controls"><button id="allHomesBack" hidden type="button">← All homes</button><input class="search" id="search" placeholder="Search address or town" aria-label="Search address or town"><button data-filter="all" aria-pressed="true">All homes</button><button data-filter="Regular" aria-pressed="false">Regular</button><button data-filter="Dream Big" aria-pressed="false">Dream Big</button><select id="sort" aria-label="Sort properties"><option value="recommended">Featured</option><option value="price">Price: low to high</option><option value="acres">Acres: most first</option><option value="commute">Shortest work drive</option></select></div>
 <div class="grid" id="cards"></div><div id="comparebar" hidden><strong id="compareCount">0 selected</strong><button id="compareOpen">Compare homes</button><button id="compareClear">Clear</button></div></section>
 <footer class="foot">Explore Mode · Homestead HQ<br>Shared worklists and your personal preferences, notes &amp; highlights.<br><small>Landscape: <a href="https://commons.wikimedia.org/wiki/File:Hill_Country_Sunrise_-_Enchanted_Rock,_Texas_(50756054336).jpg" target="_blank" rel="noopener noreferrer">G. Lamar Yancy</a> · <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener noreferrer">CC BY 2.0</a></small></footer>
-</main><dialog id="dialog"><div class="modalhead"><strong id="dialogTitle">Property</strong><button id="close" aria-label="Close dialog">✕ Close</button></div><div class="modalbody" id="dialogBody"></div></dialog><div class="toast" hidden id="toast" role="status"></div>
+</main><dialog id="dialog"><div class="modalhead"><strong id="dialogTitle">Property</strong><div class="couch-header-actions"><button type="button" class="couch-toggle" data-couch-toggle hidden aria-pressed="false">🛋️ Couch: Off</button><button id="close" aria-label="Close dialog">✕ Close</button></div></div><div class="modalbody" id="dialogBody"></div></dialog><div class="toast" hidden id="toast" role="status"></div>
 <script id="data" type="application/json">{}</script><script id="mapdata" type="application/json">{}</script><script id="private" type="application/json">{}</script>
 <script>
 let props=[]; const unusedData=null, unusedMap=null, $=id=>document.getElementById(id), money=n=>n==null?'Price unverified':new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n), esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let seed={};
-let state={person:'Tiffany',favorites:{Tiffany:[],Rich:[]},notes:{Tiffany:{},Rich:{}},photoHL:{Tiffany:{},Rich:{}}};const pending=new Map(),noteDrafts=new Map();let hlDraft=null;
+let state={person:'Tiffany',couch:{available:false,enabled:false},favorites:{Tiffany:[],Rich:[]},notes:{Tiffany:{},Rich:{}},photoHL:{Tiffany:{},Rich:{}}};const pending=new Map(),noteDrafts=new Map();let hlDraft=null,couchPending=false;
 let filter='all',scope='all',compare=[],current=null,photo=0,tab='overview',onlyHL=false,map=null,mapGroup=null,mapBase=null,mapLayer=null,mapEntries={},mapCategory='',selectedMap='',routeSeq=0,mapsCache={};const prop=id=>props.find(p=>p.id===id);
 // All edits are sent through the signed-in parent HQ; apply only its acknowledged state.
 const parentOrigin=location.origin;
 function ask(action,id,extra={}){parent.postMessage({hqExploreBridge:1,action,id,...extra},parentOrigin)}
 function mutate(action,id,extra={}){if(!id||pending.has(id))return false;pending.set(id,{action,extra});renderPending(id);ask(action,id,extra);return true}
-function renderPending(id){document.querySelectorAll('[data-preference],[data-inquiry]').forEach(el=>{if((el.dataset.preference||el.dataset.inquiry)===id){el.disabled=pending.has(id);el.setAttribute('aria-busy',String(pending.has(id)))}});if(current?.id===id&&$('dialog').open){for(const key of ['noteInput','noteSave','addPhotoHL','savePhotoHL','hlText','hlKind']){let el=$(key);if(el)el.disabled=pending.has(id)}}}
-function updateCounts(){$('queueCount').textContent='('+props.filter(isInquiry).length+')';$('favCount').textContent='('+props.filter(p=>prefOf(p)==='Favorite').length+')'}
-function updateControlValues(id){const p=prop(id);if(!p)return;document.querySelectorAll('[data-preference]').forEach(el=>{if(el.dataset.preference===id&&el!==document.activeElement)el.value=prefOf(p)});document.querySelectorAll('[data-inquiry]').forEach(el=>{if(el.dataset.inquiry===id){const yes=isInquiry(p);el.setAttribute('aria-pressed',String(yes));el.textContent=yes?'✓ Serious Inquiry':'☆ Serious Inquiry';el.dataset.currentIntent=p.intent||'Watchlist'}})}
+
+const canEditWho=who=>who===state.person||(state.person==='Rich'&&state.couch.available&&state.couch.enabled&&who==='Tiffany');
+const editingPeople=()=>state.couch.available&&state.couch.enabled&&state.person==='Rich'?['Rich','Tiffany']:[state.person];
+const noteKey=(id,who)=>who+'|'+id;
+function applyCouch(next){
+ if(!next||typeof next.available!=='boolean'||typeof next.enabled!=='boolean')return false;
+ const before=state.couch.enabled;
+ state.couch={available:next.available&&state.person==='Rich',enabled:next.available&&next.enabled&&state.person==='Rich'};
+ if(hlDraft&&!canEditWho(hlDraft.who))hlDraft=null;
+ updateCouchButtons();return before!==state.couch.enabled;
+}
+function updateCouchButtons(){
+ document.querySelectorAll('[data-couch-toggle]').forEach(el=>{el.hidden=!state.couch.available;el.disabled=couchPending||pending.size>0;el.setAttribute('aria-pressed',String(state.couch.enabled));el.setAttribute('aria-label','Couch Mode: '+(state.couch.enabled?'On':'Off'));el.textContent='🛋️ '+(el.closest('.modalhead')?'Couch: ':'Couch Mode: ')+(state.couch.enabled?'On':'Off')});
+}
+function requestCouch(){
+ if(!state.couch.available||couchPending||pending.size)return;
+ couchPending=true;updateCouchButtons();ask('couch',null,{value:!state.couch.enabled});
+}
+function renderPending(id){
+ const p=prop(id);
+ document.querySelectorAll('[data-preference],[data-inquiry]').forEach(el=>{
+  if((el.dataset.preference||el.dataset.inquiry)!==id)return;
+  el.disabled=pending.has(id)||(el.dataset.preference?(!canEditWho(el.dataset.who||state.person)||p?.editable===false):p?.intentEditable===false);
+  el.setAttribute('aria-busy',String(pending.has(id)));
+ });
+ if(current?.id===id&&$('dialog').open){
+  document.querySelectorAll('[data-note-input],[data-note-save],[data-hl-owner],#savePhotoHL,#cancelPhotoHL,#hlText,#hlKind').forEach(el=>{
+   const who=el.dataset.noteInput||el.dataset.noteSave||el.dataset.hlOwner||hlDraft?.who||state.person;
+   el.disabled=pending.has(id)||!canEditWho(who);
+  });
+ }
+ updateCouchButtons();
+}
+function favoriteGroup(p){const r=state.favorites.Rich?.includes(p.id),t=state.favorites.Tiffany?.includes(p.id);return r&&t?'mutual':r?'rich':t?'tiffany':''}
+function updateCounts(){$('queueCount').textContent='('+props.filter(isInquiry).length+')';$('favCount').textContent='('+props.filter(p=>favoriteGroup(p)).length+')'}
+function updateControlValues(id){const p=prop(id);if(!p)return;document.querySelectorAll('[data-preference]').forEach(el=>{if(el.dataset.preference===id&&el!==document.activeElement)el.value=prefOf(p,el.dataset.who||state.person)});document.querySelectorAll('[data-inquiry]').forEach(el=>{if(el.dataset.inquiry===id){const yes=isInquiry(p);el.setAttribute('aria-pressed',String(yes));el.textContent=yes?'✓ Serious Inquiry':'☆ Serious Inquiry';el.dataset.currentIntent=p.intent||'Watchlist'}})}
 function setOwnerData(m){for(const n of ['Rich','Tiffany']){if(m.notes&&Object.hasOwn(m.notes,n))state.notes[n][m.id]=m.notes[n];if(m.photoHL&&Object.hasOwn(m.photoHL,n))state.photoHL[n][m.id]=Array.isArray(m.photoHL[n])?m.photoHL[n]:[];if(m.criterion&&Object.hasOwn(m.criterion,n)){seed[n]??={criterion:{}};seed[n].criterion[m.id]=m.criterion[n]||[]}}}
 function isInquiry(p){return /^serious inquiry$/i.test(String(p?.intent||''))}
 const preferences=['Not Yet Rated','Favorite','Love','Like','Okay / Compromise'];
 const preferenceIcons={'Not Yet Rated':'☆','Favorite':'★','Love':'♥','Like':'👍','Okay / Compromise':'🤝'};
-function prefOf(p){return preferences.includes(p?.preference)?p.preference:(p?.preference?'Not Yet Rated':state.favorites[state.person]?.includes(p?.id)?'Favorite':'Not Yet Rated')}
-function preferenceMarkup(p){return '<label class="preference-control"><span>Your preference</span><select data-preference="'+esc(p.id)+'" aria-label="Your preference for '+esc(p.address)+'" '+(pending.has(p.id)?'disabled aria-busy="true"':p.editable===false?'disabled':'')+'>'+preferences.map(value=>'<option value="'+esc(value)+'" '+(prefOf(p)===value?'selected':'')+'>'+esc(preferenceIcons[value]+' '+value)+'</option>').join('')+'</select></label>'}
+function prefOf(p,who=state.person){const v=p?.preferences?.[who]??(who===state.person?p?.preference:undefined);return preferences.includes(v)?v:(v?'Not Yet Rated':state.favorites[who]?.includes(p?.id)?'Favorite':'Not Yet Rated')}
+function preferenceMarkup(p){
+ const persons=editingPeople(),one=who=>'<label class="preference-control"><span>'+esc(persons.length===2?who+' preference':'Your preference')+'</span><select data-preference="'+esc(p.id)+'" data-who="'+esc(who)+'" aria-label="'+esc((persons.length===2?who:'Your')+' preference for '+p.address)+'" '+(pending.has(p.id)?'disabled aria-busy="true"':p.editable===false||!canEditWho(who)?'disabled':'')+'>'+preferences.map(value=>'<option value="'+esc(value)+'" '+(prefOf(p,who)===value?'selected':'')+'>'+esc(preferenceIcons[value]+' '+value)+'</option>').join('')+'</select></label>';
+ return persons.length===2?'<div class="couch-pref-pair">'+persons.map(one).join('')+'</div>':one(persons[0]);
+}
 function inquiryMarkup(p){const yes=isInquiry(p);return '<button class="inquiry-action" data-inquiry="'+esc(p.id)+'" data-current-intent="'+esc(p.intent||'Watchlist')+'" aria-pressed="'+yes+'" title="'+esc(yes?'Remove from Serious Inquiry':'Set shared intent to Serious Inquiry')+'" '+(pending.has(p.id)?'disabled aria-busy="true"':p.intentEditable===false?'disabled':'')+'>'+(yes?'✓ Serious Inquiry':'☆ Serious Inquiry')+'</button>'}
 function alertsMarkup(p){const a=p?.alerts||{};if(!a.alert&&!a.risk)return '';return '<div class="alert-row">'+(a.alert?'<button data-alert="'+esc(p.id)+'" aria-label="Open property alerts">⚠️ Alert</button>':'')+(a.risk?'<button data-risk="'+esc(p.id)+'" aria-label="Open purchase risks">⚠️ Risk</button>':'')+'</div>'}
 function listingLink(p,label='Original listing'){return /^https:\/\//i.test(p?.listing||'')?'<a href="'+esc(p.listing)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>':''}
@@ -114,38 +176,39 @@ window.addEventListener('message',e=>{
  if(m.action==='list'||m.action==='sync'){
   const old=current,wasLoaded=old&&$('dialog').open&&old.about!==undefined,prior=props;
   props=Array.isArray(m.props)?m.props:[];
-  if(m.person)state.person=m.person==='Rich'?'Rich':'Tiffany';if(m.favorites)state.favorites=m.favorites;
+  if(m.person)state.person=m.person==='Rich'?'Rich':'Tiffany';if(m.favorites)state.favorites=m.favorites;const couchChanged=applyCouch(m.couch);
   $('person').value=state.person;$('person').disabled=true;
   $('recentBtn').disabled=false;$('titleRecentBtn').disabled=false;
   if(old){const refreshed=prop(old.id);if(!refreshed){$('dialog').close();current=null}else if(wasLoaded){const {photos,lifestyle,about,structures,income,travel,boundary,...base}=refreshed;Object.assign(old,base);Object.assign(refreshed,old);current=refreshed}else current=refreshed}
   compare=compare.filter(id=>prop(id));
   const focused=document.activeElement?.dataset?.preference;
   if(focused&&m.action==='sync'){updateControlValues(focused);updateCounts()}else render();
-  if(current&&$('dialog').open&&m.action==='sync')updateControlValues(current.id);
+  if(current&&$('dialog').open){if(couchChanged&&current.about!==undefined)renderProperty();else updateControlValues(current.id)}
  }
+ if(m.action==='couch'){couchPending=false;const changed=applyCouch(m.couch);render();if(changed&&current&&$('dialog').open&&current.about!==undefined)renderProperty();if(m.message)toast(m.message);return}
  if(m.action==='detail'&&current?.id===m.id&&$('dialog').open){
   Object.assign(current,m.property||{});mapsCache[m.id]=m.map||[];setOwnerData(m);
   photo=0;onlyHL=false;renderProperty();
  }
  if(m.action==='state'){
   const p=prop(m.id),had=!m.passive&&pending.get(m.id);if(!m.passive)pending.delete(m.id);
-  if(m.favorites)state.favorites=m.favorites;
-  if(p){if(typeof m.preference==='string')p.preference=m.preference;if(typeof m.intent==='string')p.intent=m.intent;if(m.property)Object.assign(p,m.property);if(!m.favorites&&typeof m.preference==='string'){const fav=state.favorites[state.person]||[];state.favorites[state.person]=fav.filter(id=>id!==m.id);if(m.preference==='Favorite')state.favorites[state.person].push(m.id)}}
+  if(m.favorites)state.favorites=m.favorites;applyCouch(m.couch);
+  if(p){if(m.preferences&&typeof m.preferences==='object')p.preferences=m.preferences;if(typeof m.preference==='string')p.preference=m.preference;if(typeof m.intent==='string')p.intent=m.intent;if(m.property)Object.assign(p,m.property);if(!m.favorites&&typeof m.preference==='string'){const fav=state.favorites[state.person]||[];state.favorites[state.person]=fav.filter(id=>id!==m.id);if(m.preference==='Favorite')state.favorites[state.person].push(m.id)}}
   setOwnerData(m);
-  if(had?.action==='note')noteDrafts.delete(m.id);
+  if(had?.action==='note')noteDrafts.delete(noteKey(m.id,had.extra.who||state.person));
   if(had?.action==='photoAdd')hlDraft=null;
   if(m.passive&&document.activeElement?.dataset?.preference){updateCounts();updateControlValues(document.activeElement.dataset.preference)}else render();
   if(current?.id===m.id&&$('dialog').open){
    if(p&&p!==current)Object.assign(current,p);if(onlyHL&&!hasAnyHL(current))onlyHL=false;
-   if(m.passive&&(document.activeElement?.matches('#noteInput,#hlText,#hlKind,[data-preference]')||tab==='lifestyle'||hlDraft))updateControlValues(m.id);else renderProperty();
+   if(m.passive&&(document.activeElement?.matches('[data-note-input],#hlText,#hlKind,[data-preference]')||tab==='lifestyle'||hlDraft))updateControlValues(m.id);else renderProperty();
    renderPending(m.id);
   }
   if(had)toast(m.message||'Saved to HQ');
  }
  if(m.action==='error'){
-  const keys=m.id?[m.id]:[...pending.keys()];
+  couchPending=false;updateCouchButtons();const keys=m.id?[m.id]:[...pending.keys()];
   for(const id of keys){pending.delete(id);renderPending(id)}
-  document.querySelectorAll('[data-preference]').forEach(el=>{const p=prop(el.dataset.preference);if(p)el.value=prefOf(p)});
+  document.querySelectorAll('[data-preference]').forEach(el=>{const p=prop(el.dataset.preference);if(p)el.value=prefOf(p,el.dataset.who||state.person)});
   toast(m.message||'Saved HQ information is not available yet.');
  }
 });
@@ -155,16 +218,30 @@ function toggleCompare(id){let i=compare.indexOf(id);if(i>=0)compare.splice(i,1)
 function status(p){return p.status==='Active'?'Active':p.status}
 function img(p,i=0,cls=''){if(!p.photos?.[i]?.url)return '<div class="noimg">No saved photo</div>';return '<img class="'+cls+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="'+esc(p.address)+' listing photograph '+(i+1)+'" src="'+esc(p.photos[i].url)+'" data-fallback="'+esc(p.photos[i].fallbackUrl||'')+'" data-card-fallback="'+esc(p.cardFallback||'')+'" onerror="fallback(this)">'}
 function fallback(el){const candidate=el.dataset.fallback||((el.closest('.cover')&&el.dataset.cardFallback)||'');if(el.dataset.retry!=='1'&&candidate&&candidate!==el.getAttribute('src')){el.dataset.retry='1';el.src=candidate}else{el.style.visibility='hidden';el.parentNode.classList.add('noimg');el.parentNode.setAttribute('aria-label','Listing photograph unavailable')}}
-function render(){
- $('queueCount').textContent='('+props.filter(isInquiry).length+')';$('favCount').textContent='('+props.filter(p=>prefOf(p)==='Favorite').length+')';
- $('listTitle').textContent=scope==='queue'?'Serious Inquiry':scope==='fav'?'Your favorites':'Discover your next home';$('listSubtitle').textContent=scope==='queue'?'Properties you or your partner have selected for War Council and further review.':scope==='fav'?'Your saved favorites, shared with Main HQ.':'Start with what you love. Investigate what matters.';
- document.querySelectorAll('[data-filter]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.filter===filter&&scope==='all'));
- let q=$('search').value.toLowerCase(),a=props.filter(p=>(filter==='all'||p.section===filter)&&(scope!=='fav'||prefOf(p)==='Favorite')&&(scope!=='queue'||isInquiry(p))&&[p.address,p.city,...(p.highlights||[])].join(' ').toLowerCase().includes(q));
- let s=$('sort').value;if(s==='price')a.sort((a,b)=>(a.price??Infinity)-(b.price??Infinity));if(s==='acres')a.sort((a,b)=>(b.acres??0)-(a.acres??0));if(s==='commute')a.sort((a,b)=>(a.commute??99999)-(b.commute??99999));
- $('shown').textContent=a.length+' of '+props.length+' homes';$('cards').innerHTML=a.length?a.map(p=>{
- const selected=compare.includes(p.id);
+
+function propertyCard(p){ const selected=compare.includes(p.id);
  return '<article class="property"><div class="cover" role="button" tabindex="0" data-open="'+esc(p.id)+'">'+img(p)+'<span class="tag status">'+esc(status(p))+'</span><span class="tag collection">'+esc(p.section)+'</span><span class="count">▧ '+esc(p.photoCount??p.photos?.length??0)+' photos</span></div><div class="info"><div><div class="price">'+money(p.price)+'</div><div class="address">'+esc(p.address)+'</div><div class="city">'+esc(p.city)+', TX</div></div><div class="facts"><span>'+esc(p.beds??'—')+' beds</span><span>'+esc(p.baths??'—')+' baths</span><span>'+esc(p.acres??'—')+' acres</span><span>'+(p.commute==null?'Drive unverified':esc(p.commute)+' min to Kerrville VA')+'</span></div><div class="chips">'+chipMarkup(p)+'</div>'+(cleanConsumer(p.blurb)?'<p class="blurb">'+esc(cleanConsumer(p.blurb))+'</p>':'')+alertsMarkup(p)+'<div class="actions"><button class="primary" data-open="'+esc(p.id)+'">Explore home</button>'+preferenceMarkup(p)+inquiryMarkup(p)+pendingMarkup(p)+'</div><button class="ghost" data-compare="'+esc(p.id)+'" aria-pressed="'+selected+'">'+(selected?'✓ Selected for comparison':'Compare')+'</button></div></article>'
- }).join(''):'<div class="empty">Nothing here yet. Open All homes and start exploring.</div>';
+}
+function groupedFavorites(rows){
+ const categories=[['mutual','Mutual Favorites'],['rich',"Rich’s Favorites"],['tiffany',"Tiffany’s Favorites"]];
+ return '<div class="fav-groups">'+categories.map(([k,label])=>{
+  const items=rows.filter(p=>favoriteGroup(p)===k);
+  return '<section class="fav-group" data-fav-group="'+k+'"><h3>'+esc(label)+' ('+items.length+')</h3><div class="fav-lists'+(filter==='all'?'':' fav-one-list')+'">'+['Regular','Dream Big'].filter(list=>filter==='all'||list===filter).map(list=>{
+   const group=items.filter(p=>p.section===list);return '<div class="fav-lane" data-fav-list="'+esc(list)+'"><h4>'+esc(list==='Dream Big'?'DREAM BIG':list)+' ('+group.length+')</h4><div class="fav-cards">'+(group.length?group.map(propertyCard).join(''):'<div class="empty">No favorites in this list.</div>')+'</div></div>'
+  }).join('')+'</div></section>';
+ }).join('')+'</div>';
+}
+function render(){
+ updateCounts();updateCouchButtons();$('allHomesBack').hidden=scope==='all';
+ const allFilter=document.querySelector('[data-filter="all"]');if(allFilter)allFilter.textContent=scope==='fav'?'All favorites':scope==='queue'?'All inquiries':'All homes';
+ $('listTitle').textContent=scope==='queue'?'Serious Inquiry':scope==='fav'?'Favorites':'Discover your next home';
+ $('listSubtitle').textContent=scope==='queue'?'Properties you or your partner have selected for War Council and further review.':scope==='fav'?'Mutual favorites first, then Rich’s and Tiffany’s individual choices.':'Start with what you love. Investigate what matters.';
+ document.querySelectorAll('[data-filter]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.filter===filter));
+ let q=$('search').value.toLowerCase(),a=props.filter(p=>(filter==='all'||p.section===filter)&&(scope!=='fav'||favoriteGroup(p))&&(scope!=='queue'||isInquiry(p))&&[p.address,p.city,...(p.highlights||[])].join(' ').toLowerCase().includes(q));
+ let s=$('sort').value;if(s==='price')a.sort((a,b)=>(a.price??Infinity)-(b.price??Infinity));if(s==='acres')a.sort((a,b)=>(b.acres??0)-(a.acres??0));if(s==='commute')a.sort((a,b)=>(a.commute??99999)-(b.commute??99999));
+ $('shown').textContent=a.length+' of '+(scope==='fav'?props.filter(p=>favoriteGroup(p)).length:scope==='queue'?props.filter(isInquiry).length:props.length)+' homes';
+ $('cards').classList.toggle('grid',scope!=='fav');
+ $('cards').innerHTML=scope==='fav'?groupedFavorites(a):a.length?a.map(propertyCard).join(''):'<div class="empty">Nothing here yet. Open All homes and start exploring.</div>';
  $('comparebar').hidden=compare.length===0;$('compareCount').textContent=compare.length+' of 2 selected';$('compareOpen').disabled=compare.length<2;
 }
 function openProperty(id){disposeMap();hlDraft=null;current=prop(id);if(!current)return;photo=0;onlyHL=false;tab='overview';$('dialogTitle').textContent=current.address;$('dialog').showModal();$('dialogBody').innerHTML='<p class="dim">Loading saved listing details, gallery, highlights and map…</p>';ask('detail',id)}
@@ -184,11 +261,25 @@ function photoIndexes(p){return p.photos.map((_,i)=>i).filter(i=>!onlyHL||allHL(
 function stepPhoto(delta){const ids=photoIndexes(current); if(!ids.length)return;photo=ids[(Math.max(0,ids.indexOf(photo))+delta+ids.length)%ids.length];renderProperty();scrollPhotoThumb()}
 function scrollPhotoThumb(){requestAnimationFrame(()=>document.querySelector('.photostrip [aria-pressed=true]')?.scrollIntoView({inline:'nearest',block:'nearest',behavior:'smooth'}))}
 function scrollPropertyTabs(){requestAnimationFrame(()=>document.querySelector('.propertytabs')?.scrollIntoView({block:'start',behavior:'smooth'}))}
-function getHighlightMarkup(h,p,thumb=false){const i=(p.photos||[]).findIndex(a=>photoIdentity(a.url)===photoIdentity(h.url));return '<div class="hlight '+(/concern/i.test(h.kind)?'concern':'')+'">'+(thumb&&i>=0?'<button class="ghost" data-pick-photo="'+i+'" style="float:left;padding:0;border:0"><img src="'+esc(p.photos[i].url)+'" loading="lazy" referrerpolicy="no-referrer" alt="Highlighted photo"></button>':'')+'<small>'+hlIcon(h.kind)+' '+esc(h.name)+' · '+esc(h.kind||'Note')+(thumb&&i>=0?' · Photo '+(i+1):'')+'</small>'+esc(h.text)+(h.name===state.person&&i>=0?'<div><button class="ghost" data-hq-photo-edit="'+i+'">Manage in HQ gallery</button></div>':'')+'</div>'}
-function ownPhotoHighlight(p,url){return allHL(p,url).find(h=>h.name===state.person)||null}
-function openHighlightEditor(){const el=$('hlEditor');if(el){const url=current?.photos?.[photo]?.url,own=ownPhotoHighlight(current,url);hlDraft={id:current.id,url,expected:own?.text||'',value:own?.text||'',kind:own?.kind||'Positive'};el.hidden=false;$('hlText').value=hlDraft.value;$('hlKind').value=hlDraft.kind;$('hlText').focus()}}
-function savePhotoHL(){const field=$('hlText'),txt=field?.value.trim();if(!txt)return toast('Add a highlight first');const url=current?.photos?.[photo]?.url;if(!url)return toast('No photograph selected');mutate('photoAdd',current.id,{url,value:txt,kind:$('hlKind').value,expected:hlDraft?.expected??ownPhotoHighlight(current,url)?.text??''})}
-function propertyGallery(p){if(!p.photos?.length)return '<section class="detailbox">No saved gallery photographs.</section>';const ix=photoIndexes(p),active=p.photos[photo],hls=allHL(p,active.url),all=allHL(p);return '<div><div class="gallery-title"><b>Property gallery</b><span class="dim">'+p.photos.length+' saved photo references</span></div><div class="modalpic">'+img(p,photo)+'<button class="navpic prev" data-photo="-1" aria-label="Previous photo">‹</button><button class="navpic next" data-photo="1" aria-label="Next photo">›</button>'+(hls.length?'<span class="count">🔥 '+hls.length+' highlight'+(hls.length===1?'':'s')+'</span>':'')+'</div><div class="dim" style="margin:7px 0">'+(photo+1)+' of '+p.photos.length+' · '+esc(cleanConsumer(active.caption))+'</div><div class="photo-tools"><button id="addPhotoHL" class="primary">'+(ownPhotoHighlight(p,active.url)?'🔥 Edit Photo Highlight':'🔥 Add Photo Highlight')+'</button><button id="togglePhotoHL" aria-pressed="'+onlyHL+'" '+(!hasAnyHL(p)?'disabled style="opacity:.5"':'')+'> '+(onlyHL?'Show all photos':'See Highlighted Only')+'</button><span class="dim">'+all.length+' highlight'+(all.length===1?'':'s')+'</span></div><div id="hlEditor" hidden class="detailbox"><div class="hltype"><label for="hlKind">Type</label><select id="hlKind"><option>Positive</option><option>Concern</option><option>Note</option></select></div><textarea id="hlText" rows="3" placeholder="What stood out about this photo?"></textarea><button id="savePhotoHL" class="primary">Save photo highlight</button></div><div class="photostrip">'+ix.map(i=>'<button data-pick-photo="'+i+'" aria-pressed="'+(i===photo)+'" aria-label="Open photo '+(i+1)+'">'+img(p,i)+(allHL(p,p.photos[i].url).length?'<span class="flame">🔥</span>':'')+'</button>').join('')+'</div><div class="photo-highlight-panel">'+hls.map(h=>getHighlightMarkup(h,p)).join('')+'</div></div>'}
+function getHighlightMarkup(h,p,thumb=false){const i=(p.photos||[]).findIndex(a=>photoIdentity(a.url)===photoIdentity(h.url));return '<div class="hlight '+(/concern/i.test(h.kind)?'concern':'')+'">'+(thumb&&i>=0?'<button class="ghost" data-pick-photo="'+i+'" style="float:left;padding:0;border:0"><img src="'+esc(p.photos[i].url)+'" loading="lazy" referrerpolicy="no-referrer" alt="Highlighted photo"></button>':'')+'<small>'+hlIcon(h.kind)+' '+esc(h.name)+' · '+esc(h.kind||'Note')+(thumb&&i>=0?' · Photo '+(i+1):'')+'</small>'+esc(h.text)+(canEditWho(h.name)&&i>=0?'<div><button class="ghost" data-hq-photo-edit="'+i+'">Manage in HQ gallery</button></div>':'')+'</div>'}
+function ownPhotoHighlight(p,url,who=state.person){return allHL(p,url).find(h=>h.name===who)||null}
+
+function openHighlightEditor(who=state.person){
+ if(!canEditWho(who)||!current||pending.has(current.id))return;
+ const el=$('hlEditor');if(el){const url=current.photos?.[photo]?.url,own=ownPhotoHighlight(current,url,who);if(!url)return;
+  if(hlDraft&&hlDraft.who!==who&&hlDraft.value!==hlDraft.expected)return toast('Save or cancel '+hlDraft.who+'’s highlight before switching people.');
+  hlDraft={id:current.id,url,who,expected:own?.text||'',value:own?.text||'',kind:own?.kind||'Positive'};
+  el.hidden=false;$('hlText').value=hlDraft.value;$('hlKind').value=hlDraft.kind;$('hlOwnerLabel').textContent=who+'’s photo highlight';$('savePhotoHL').textContent='Save '+who+'’s highlight';$('hlText').focus();
+ }
+}
+function savePhotoHL(){
+ const field=$('hlText'),txt=field?.value.trim();if(!txt)return toast('Add a highlight first');const url=current?.photos?.[photo]?.url,who=hlDraft?.who;if(!url||!who||hlDraft.id!==current.id||hlDraft.url!==url||!canEditWho(who))return toast('Choose an editable person and photograph first');
+ mutate('photoAdd',current.id,{who,url,value:txt,kind:$('hlKind').value,expected:hlDraft.expected});
+}
+function photoEditButtons(p,url){
+ const people=editingPeople();return people.map(who=>'<button type="button" class="primary" data-hl-owner="'+esc(who)+'">'+(ownPhotoHighlight(p,url,who)?'🔥 Edit ':'🔥 Add ')+(people.length===2?esc(who)+'’s highlight':'Photo Highlight')+'</button>').join('');
+}
+function propertyGallery(p){if(!p.photos?.length)return '<section class="detailbox">No saved gallery photographs.</section>';const ix=photoIndexes(p),active=p.photos[photo],hls=allHL(p,active.url),all=allHL(p);return '<div><div class="gallery-title"><b>Property gallery</b><span class="dim">'+p.photos.length+' saved photo references</span></div><div class="modalpic">'+img(p,photo)+'<button class="navpic prev" data-photo="-1" aria-label="Previous photo">‹</button><button class="navpic next" data-photo="1" aria-label="Next photo">›</button>'+(hls.length?'<span class="count">🔥 '+hls.length+' highlight'+(hls.length===1?'':'s')+'</span>':'')+'</div><div class="dim" style="margin:7px 0">'+(photo+1)+' of '+p.photos.length+' · '+esc(cleanConsumer(active.caption))+'</div><div class="photo-tools">'+photoEditButtons(p,active.url)+'<button id="togglePhotoHL" aria-pressed="'+onlyHL+'" '+(!hasAnyHL(p)?'disabled style="opacity:.5"':'')+'> '+(onlyHL?'Show all photos':'See Highlighted Only')+'</button><span class="dim">'+all.length+' highlight'+(all.length===1?'':'s')+'</span></div><div id="hlEditor" hidden class="detailbox"><h3 id="hlOwnerLabel">Photo highlight</h3><div class="hltype"><label for="hlKind">Type</label><select id="hlKind"><option>Positive</option><option>Concern</option><option>Note</option></select></div><textarea id="hlText" rows="3" placeholder="What stood out about this photo?"></textarea><div class="couch-note-actions"><button id="savePhotoHL" class="primary">Save photo highlight</button><button id="cancelPhotoHL" class="ghost">Cancel</button></div></div><div class="photostrip">'+ix.map(i=>'<button data-pick-photo="'+i+'" aria-pressed="'+(i===photo)+'" aria-label="Open photo '+(i+1)+'">'+img(p,i)+(allHL(p,p.photos[i].url).length?'<span class="flame">🔥</span>':'')+'</button>').join('')+'</div><div class="photo-highlight-panel">'+hls.map(h=>getHighlightMarkup(h,p)).join('')+'</div></div>'}
 function factTile(n,l){return '<div class="facttile"><b>'+esc(n??'—')+'</b><span>'+esc(l)+'</span></div>'}
 function detailFields(x){return Object.entries(x||{}).filter(([k,v])=>!/(?:^|\b)(?:source|metadata|review date|research basis|url)(?:\b|$)/i.test(labelKey(k))&&cleanConsumer(v)).map(([k,v])=>'<article class="detailbox"><h4>'+esc(labelKey(k))+'</h4><p>'+esc(cleanConsumer(v))+'</p></article>').join('')}
 function exploreBuyerView(p){
@@ -235,7 +326,16 @@ const catMeta={
  'overall outlook':['Overall outlook','#c7ddab'],'recreation':['Recreation','#5ad2ed'],'daily driving':['Daily Driving','#7badf8'],'privacy':['Privacy','#d6b7ff'],'future growth':['Future Growth','#f6b56b'],'motorcycling':['Motorcycling','#b8ef62'],'woodworking':['Woodworking & Craftsmanship','#f8b45f'],'gardening':['Gardening','#e0e47b'],'homesteading':['Homesteading','#85d8a3'],'rentals':['Village & Rental Development','#b3e478'],'family':['Family & Entertaining','#f2a6b4'],'constraints':['Constraints','#ea8c83']};
 const categoryFor=k=>({ 'woodworking & craftsmanship':'woodworking','village & rental development':'rentals','family & entertaining':'family' }[String(k).toLowerCase()]||String(k).toLowerCase());
 function lifestyle(p){return '<div class="detailbox" style="padding:15px"><h2 class="about-header" style="margin:3px 0 7px">Picture life here</h2><p>'+esc(cleanConsumer(p.lifestyle?.['Overall outlook']||p.blurb))+'</p><p class="dim" style="margin-top:8px">Open a topic or a matching map key to zoom in; click a map item for the evidence. Conceptual sites are not surveys or approvals.</p></div><div class="map-shell"><div id="lifeSide" class="life-side">'+Object.entries(p.lifestyle||{}).filter(([k])=>k!=='Overall outlook').map(([k,v])=>'<details class="life-topic" data-life="'+esc(categoryFor(k))+'"><summary>'+esc(k)+'</summary><p>'+esc(cleanConsumer(v))+'</p></details>').join('')+'</div><div class="life-map"><div class="map-toolbar"><button data-maphome="">Property view</button><button data-mapbase="hybrid" aria-pressed="true">Hybrid</button><button data-mapbase="aerial" aria-pressed="false">Esri aerial</button><button data-mapbase="usgs" aria-pressed="false">USGS aerial</button><button data-mapbase="street" aria-pressed="false">Road map</button><span class="dim" id="mapStatus">Loading saved map…</span></div><div class="map-area"><div id="mapCanvas" class="mapcanvas" aria-label="Interactive Lifestyle map"></div><div id="mapLegend" class="maplegend"><h4>Map key</h4></div></div><div class="map-foot">Lime outline = appraisal GIS (not a legal survey). Dashed blue = modeled road-access route. Markings are saved property-specific findings; inferred and conceptual locations are labeled. '+esc(p.boundary?.note||(!p.boundary?'Boundary not verified; no invented outline.':''))+'</div></div></div>'}
-function ownerNotes(p){const other=state.person==='Rich'?'Tiffany':'Rich';const general=noteDrafts.get(p.id)?.value??state.notes[state.person][p.id]??'',others=state.notes[other][p.id]||'';let criterion=[];for(let n of ['Rich','Tiffany'])for(const h of seed[n]?.criterion?.[p.id]||[])criterion.push({...h,name:n});const highlights=allHL(p);return '<div class="detailbox"><h3>Personal Notes &amp; Highlights</h3><p>Save your notes here; they are shared with Main HQ.</p></div><div class="personal-note-grid"><div class="detailbox"><div class="person-note-title">'+esc(state.person)+'’s personal notes</div><textarea id="noteInput" rows="5" placeholder="What do you like? What should we ask?" '+(pending.has(p.id)?'disabled':'')+'>'+esc(general)+'</textarea><button id="noteSave" class="primary" '+(pending.has(p.id)?'disabled':'')+'>Save note</button> <button class="ghost" data-hq-highlights="'+esc(p.id)+'">Open HQ highlights</button></div><div class="detailbox"><div class="person-note-title">'+esc(other)+'’s personal notes</div><p style="white-space:pre-wrap">'+esc(others||'No saved note for this property.')+'</p></div></div><h3 style="margin:18px 0 6px">Property / Assessment Highlights</h3>'+(criterion.length?criterion.map(h=>'<div class="hlight"><small>'+esc(h.name)+' · '+esc(h.criterion)+'</small>'+esc(h.text)+'</div>').join(''):'<div class="detailbox dim">No assessment highlights.</div>')+'<h3 style="margin:18px 0 6px">Photo Highlights ('+highlights.length+')</h3>'+(highlights.length?highlights.map(h=>getHighlightMarkup(h,p,true)).join(''):'<div class="detailbox dim">No photo highlights yet.</div>')}
+
+function ownerNotes(p){
+ let criterion=[];for(let n of ['Rich','Tiffany'])for(const h of seed[n]?.criterion?.[p.id]||[])criterion.push({...h,name:n});const highlights=allHL(p);
+ const names=state.person==='Rich'?['Rich','Tiffany']:['Tiffany','Rich'];
+ const boxes=names.map(who=>{
+  const saved=state.notes[who][p.id]||'',general=noteDrafts.get(noteKey(p.id,who))?.value??saved,editable=canEditWho(who);
+  return '<div class="detailbox"><div class="person-note-title">'+esc(who)+'’s personal notes</div>'+(editable?'<textarea data-note-input="'+esc(who)+'" aria-label="'+esc(who+' personal notes')+'" rows="5" placeholder="What do you like? What should we ask?" '+(pending.has(p.id)?'disabled':'')+'>'+esc(general)+'</textarea><div class="couch-note-actions"><button data-note-save="'+esc(who)+'" class="primary" '+(pending.has(p.id)?'disabled':'')+'>Save '+esc(who)+'’s note</button></div>':'<p style="white-space:pre-wrap">'+esc(saved||'No saved note for this property.')+'</p>')+'</div>';
+ }).join('');
+ return '<div class="detailbox"><h3>Personal Notes &amp; Highlights</h3><p>Save notes under the named person. They are shared with Main HQ.</p><button class="ghost" data-hq-highlights="'+esc(p.id)+'">Open HQ highlights</button></div><div class="personal-note-grid">'+boxes+'</div><h3 style="margin:18px 0 6px">Property / Assessment Highlights</h3>'+(criterion.length?criterion.map(h=>'<div class="hlight"><small>'+esc(h.name)+' · '+esc(h.criterion)+'</small>'+esc(h.text)+'</div>').join(''):'<div class="detailbox dim">No assessment highlights.</div>')+'<h3 style="margin:18px 0 6px">Photo Highlights ('+highlights.length+')</h3>'+(highlights.length?highlights.map(h=>getHighlightMarkup(h,p,true)).join(''):'<div class="detailbox dim">No photo highlights yet.</div>');
+}
 function research(p){return '<div class="detailbox"><h3>Research &amp; alerts</h3>'+alertsMarkup(p)+'<p>Detailed evidence, grades, verification, ownership estimates and additional research are available in Main HQ.</p><div class="photo-tools"><button data-hq-highlights="'+esc(p.id)+'">Open HQ highlights</button><button data-hq-details="'+esc(p.id)+'">Open Main HQ</button></div>'+(listingLink(p)?'<p>'+listingLink(p)+'</p>':'')+'</div>'}
 function renderProperty(){
  disposeMap();let p=current;if(!p)return;
@@ -244,7 +344,7 @@ function renderProperty(){
  let body=tab==='lifestyle'?lifestyle(p):tab==='notes'?ownerNotes(p):tab==='research'?research(p):overall(p);
  $('dialogBody').innerHTML='<div class="propertymast">'+propertyGallery(p)+facts+'</div><div class="tabs propertytabs">'+[['overview','Overview'],['lifestyle','Lifestyle & Map'],['notes','Highlights & Notes'],['research','Research']].map(([k,v])=>'<button data-tab="'+k+'" aria-pressed="'+(tab===k)+'">'+v+'</button>').join('')+'</div>'+body;
  if(tab==='lifestyle')initMap(p);
- if(hlDraft&&hlDraft.id===p.id&&hlDraft.url===p.photos?.[photo]?.url&&$('hlEditor')){$('hlEditor').hidden=false;$('hlText').value=hlDraft.value;$('hlKind').value=hlDraft.kind;}
+ if(hlDraft&&hlDraft.id===p.id&&hlDraft.url===p.photos?.[photo]?.url&&$('hlEditor')&&canEditWho(hlDraft.who)){$('hlEditor').hidden=false;$('hlText').value=hlDraft.value;$('hlKind').value=hlDraft.kind;$('hlOwnerLabel').textContent=hlDraft.who+'’s photo highlight';$('savePhotoHL').textContent='Save '+hlDraft.who+'’s highlight';}
  renderPending(p.id);
 }
 function disposeMap(){routeSeq++;if(map){map.remove();map=null}hq71214ExploreBases=null;mapLayer=null;mapGroup=null;mapEntries={};mapCategory='';selectedMap=''}
@@ -315,13 +415,14 @@ async function focusMap(id){if(!map||!mapEntries[id])return;let r=mapEntries[id]
 function popup(title,html){disposeMap();current=null;$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('dialog').showModal()}
 function showCompare(){if(compare.length!==2)return;let a=compare.map(prop);popup('Compare your homes','<p class="dim" style="margin-bottom:12px">See tradeoffs without turning the decision into a scorecard.</p><div class="comparegrid">'+a.map(p=>'<div class="comparecol">'+img(p)+'<h3>'+esc(p.address)+'</h3><div class="price">'+money(p.price)+'</div><div class="comparison"><span>Land</span><b>'+p.acres+' acres</b></div><div class="comparison"><span>Work drive</span><b>'+(p.commute==null?'Drive unverified':p.commute+' min to Kerrville VA')+'</b></div><div class="comparison"><span>Appeal</span>'+esc(cleanConsumer(p.blurb))+'</div>'+alertsMarkup(p)+'<button data-open="'+esc(p.id)+'" style="width:100%;margin-top:10px">Explore home</button></div>').join('')+'</div><div class="detailbox"><h3>Difference at a glance</h3><p>'+esc(a.some(p=>p.price==null)?'At least one price is unverified.':a[0].price===a[1].price?'Same saved asking price.':(a[0].price<a[1].price?a[0].address:a[1].address)+' costs '+money(Math.abs(a[0].price-a[1].price))+' less at the saved asking price.')+' '+esc(a.some(p=>p.commute==null)?'At least one commute is unverified.':a[0].commute===a[1].commute?'Same modeled commute.':(a[0].commute<a[1].commute?a[0].address:a[1].address)+' is '+Math.abs(a[0].commute-a[1].commute)+' minutes closer to Kerrville VA.')+'</p></div>')}
 $('recentBtn').onclick=$('titleRecentBtn').onclick=()=>ask('whatsChanged');
-$('explore').onclick=()=>showScope('all');$('full').onclick=()=>ask('close');$('queueBtn').onclick=()=>showScope('queue');$('savedBtn').onclick=()=>showScope('fav');$('search').oninput=render;$('sort').onchange=render;$('compareOpen').onclick=showCompare;$('compareClear').onclick=()=>{compare=[];render()};$('close').onclick=()=>$('dialog').close();$('dialog').addEventListener('close',()=>{disposeMap()});$('dialog').addEventListener('click',e=>{if(e.target===$('dialog'))$('dialog').close()});
+$('allHomesBack').onclick=()=>showScope('all');$('explore').onclick=()=>showScope('all');$('full').onclick=()=>ask('close');$('queueBtn').onclick=()=>showScope('queue');$('savedBtn').onclick=()=>showScope('fav');$('search').oninput=render;$('sort').onchange=render;$('compareOpen').onclick=showCompare;$('compareClear').onclick=()=>{compare=[];render()};$('close').onclick=()=>$('dialog').close();$('dialog').addEventListener('close',()=>{disposeMap();render()});$('dialog').addEventListener('click',e=>{if(e.target===$('dialog'))$('dialog').close()});
 document.addEventListener('focusout',e=>{if(e.target.matches('[data-preference]')&&!$('dialog').open)setTimeout(()=>{if(!document.activeElement?.matches('[data-preference]'))render()},0)});
-document.addEventListener('input',e=>{if(!current)return;if(e.target.id==='noteInput'){const old=noteDrafts.get(current.id);noteDrafts.set(current.id,{expected:old?.expected??state.notes[state.person][current.id]??'',value:e.target.value})}if(e.target.id==='hlText'&&hlDraft)hlDraft.value=e.target.value});
-document.addEventListener('change',e=>{if(e.target.id==='hlKind'&&hlDraft)hlDraft.kind=e.target.value;let sel=e.target.closest('[data-preference]');if(!sel)return;const p=prop(sel.dataset.preference),value=sel.value;if(!p||!preferences.includes(value))return;sel.value=prefOf(p);if(value!==prefOf(p))mutate('preference',p.id,{value})});
+document.addEventListener('input',e=>{if(!current)return;if(e.target.dataset.noteInput&&canEditWho(e.target.dataset.noteInput)){const who=e.target.dataset.noteInput,k=noteKey(current.id,who),old=noteDrafts.get(k);noteDrafts.set(k,{expected:old?.expected??state.notes[who][current.id]??'',value:e.target.value})}if(e.target.id==='hlText'&&hlDraft)hlDraft.value=e.target.value});
+document.addEventListener('change',e=>{if(e.target.id==='hlKind'&&hlDraft)hlDraft.kind=e.target.value;let sel=e.target.closest('[data-preference]');if(!sel)return;const p=prop(sel.dataset.preference),value=sel.value,who=sel.dataset.who||state.person;if(!p||!preferences.includes(value)||!canEditWho(who))return;sel.value=prefOf(p,who);if(value!==prefOf(p,who))mutate('preference',p.id,{who,value})});
 document.addEventListener('click',e=>{
  let b=e.target.closest('button,[data-open]');if(!b)return;let d=b.dataset;
- if(d.filter){scope='all';filter=d.filter;render()}
+ if(d.couchToggle!==undefined){requestCouch();return}
+ if(d.filter){filter=d.filter;render()}
  if(d.open){if($('dialog').open)$('dialog').close();openProperty(d.open)}
  if(d.inquiry){let p=prop(d.inquiry);if(p)mutate('inquiry',p.id,{value:!isInquiry(p)})}
  if(d.alert)ask('alert',d.alert);if(d.risk)ask('risk',d.risk);
@@ -335,9 +436,10 @@ document.addEventListener('click',e=>{
  if(d.pickPhoto!==undefined){hlDraft=null;photo=Number(d.pickPhoto);renderProperty();scrollPhotoThumb()}
  if(d.cat)setMapCategory(d.cat);if(d.mapId)focusMap(d.mapId);if(d.maphome!==undefined)resetMap();if(d.mapbase)setMapBase(d.mapbase);
  if(b.id==='togglePhotoHL'){if(!hasAnyHL(current))return;onlyHL=!onlyHL;if(onlyHL&&!allHL(current,current.photos[photo].url).length)photo=photoIndexes(current)[0];renderProperty();scrollPhotoThumb()}
- if(b.id==='addPhotoHL')openHighlightEditor();
+ if(d.hlOwner)openHighlightEditor(d.hlOwner);
  if(b.id==='savePhotoHL')savePhotoHL();
- if(b.id==='noteSave'&&current)mutate('note',current.id,{value:$('noteInput').value,expected:noteDrafts.get(current.id)?.expected??state.notes[state.person][current.id]??''});
+ if(b.id==='cancelPhotoHL'){hlDraft=null;if($('hlEditor'))$('hlEditor').hidden=true;}
+ if(d.noteSave&&current&&canEditWho(d.noteSave)){const who=d.noteSave,field=document.querySelector('[data-note-input="'+who+'"]'),draft=noteDrafts.get(noteKey(current.id,who));if(field)mutate('note',current.id,{who,value:field.value,expected:draft?.expected??state.notes[who][current.id]??''})}
 });
 document.addEventListener('keydown',e=>{if(e.target.matches('[data-open]')&&e.target.tagName!=='BUTTON'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openProperty(e.target.dataset.open)}if($('dialog').open&&current&&tab!=='notes'&&!e.target.matches('input,textarea,select')&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){stepPhoto(e.key==='ArrowLeft'?-1:1)}});
 $('recentBtn').disabled=true;$('titleRecentBtn').disabled=true;$('shown').textContent='Connecting to signed-in HQ…';$('cards').innerHTML='<div class="empty">Loading current worklists…</div>';ask('list');
