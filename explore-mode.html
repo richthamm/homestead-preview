@@ -138,11 +138,8 @@ function exploreBuyerView(p){
  if(n&&['original','excerpt','unavailable'].includes(n.aboutKind))return n;
  return {about:p.about||'',aboutKind:'unavailable',aboutSource:p.listing||'',summary:p.overview||p.blurb||'',standout:'',rental:''};
 }
-function exploreBuyerLabel(kind){return kind==='original'?'Saved original listing description':kind==='excerpt'?'Seller listing excerpt · full description in listing':'Saved property facts · original seller description not available'}
-function exploreBuyerLink(p,v){
- const url=v.aboutSource||p.listing;
- return /^https?:\/\//i.test(url||'')?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+(v.aboutKind==='excerpt'?'Read full seller description ↗':'Original listing ↗')+'</a>':'';
-}
+function exploreBuyerLabel(kind){return kind==='original'?'Saved original listing description':kind==='excerpt'?'Seller description excerpt':'Saved property facts · original seller wording unavailable'}
+function exploreBuyerLink(p,v){return '';}
 function overall(p){
  const v=exploreBuyerView(p),link=exploreBuyerLink(p,v);
  // Preserve authorized saved seller language exactly; the host already enforces excerpt length and fact provenance.
