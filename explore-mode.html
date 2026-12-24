@@ -10,6 +10,49 @@ dialog{width:min(1240px,calc(100vw - 24px));max-height:calc(100dvh - 22px)}.moda
 
 .preference-control{display:grid;gap:3px;min-width:0;flex:1}.preference-control span{color:var(--muted);font-size:11px}.preference-control select{width:100%;min-width:0;text-overflow:ellipsis;font-size:12px;padding:8px 6px;min-height:40px}.actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}.actions [data-open]{grid-column:1/-1}.photo-tools .preference-control{min-width:min(160px,100%)}.photo-tools .inquiry-action{flex:1}.inquiry-action{font-size:12px;padding:7px 5px;min-height:40px;white-space:normal}.alert-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.alert-row button{min-height:35px;font-size:12px;padding:5px 10px}.alert-row [data-risk]{color:#ffc6bb;border-color:#a35d56;background:#482e29}.alert-row [data-alert]{color:#f9d7a1;border-color:#ab854d;background:#423524}.alert-row button:hover{filter:brightness(1.16)}.pending-label{font-size:12px;color:var(--muted)}.photo-tools .pending-label{width:100%}.actions .pending-label{grid-column:1/-1}.toggle{flex-wrap:wrap;justify-content:center}.toggle button{font-size:13px}.hlight [data-remove-hl]{margin-top:5px}.cover .noimg{width:100%;height:100%}.detailgrid .wide-detail{grid-column:1/-1}.buyer-standout{border-left:3px solid var(--green)}.detailgrid>.alert-row{grid-column:1/-1}.photo-tools .inquiry-action[data-current-intent]:not([data-current-intent="Watchlist"]):not([aria-pressed="true"]){border-color:#a18452}.heroimg img{object-position:center 53%}
 @media(max-width:620px){.toggle button{padding:7px 5px;font-size:12px}.actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.photo-tools .preference-control{min-width:130px}.photo-tools .inquiry-action{flex:0 1 auto}}
+@media(max-width:620px), (orientation:landscape) and (max-height:550px) and (max-width:950px){
+/* Explore property viewer: constrain intrinsically wide photos/thumbnail rail to their grid track. */
+.propertymast,.propertymast>*,.modalbody,.price-card,.propertytabs,.photostrip,.map-shell>*,.map-area>*{min-width:0;max-width:100%}
+.propertymast .modalpic{width:100%;isolation:isolate}
+.propertymast .modalpic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.propertymast .photostrip{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
+.propertymast .photostrip button{flex:none}
+.modalbody .detailbox,.modalbody .hlight,.modalbody .dim,.propertymast h2{overflow-wrap:anywhere}
+.propertytabs{scroll-margin-top:64px}
+}
+@media(max-width:620px){
+ dialog{width:calc(100% - 14px);max-width:calc(100% - 14px);margin:auto;max-height:calc(100dvh - 14px);overflow-x:hidden;overscroll-behavior:contain}
+ .modalhead{padding:8px 12px}.modalhead strong{min-width:0;font-size:16px;overflow-wrap:anywhere}.modalhead button{flex:none;padding:8px 12px}
+ .modalbody{width:100%;padding:10px}
+ .propertymast{grid-template-columns:minmax(0,1fr);gap:10px}
+ .propertymast .modalpic{min-height:0;aspect-ratio:1.52;height:auto;max-height:46dvh}
+ .propertymast .gallery-title{flex-wrap:wrap;gap:3px 8px}
+ .propertymast .navpic{min-width:42px;min-height:44px;padding:6px 12px}
+ .propertymast .factline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ .propertymast .facttile{min-width:0;padding:7px 5px;overflow-wrap:anywhere}
+ .propertymast .facttile b{font-size:15px}.propertymast .facttile span{font-size:11px}
+ .price-card .photo-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+ .price-card .photo-tools .preference-control,.price-card .photo-tools .inquiry-action{min-width:0;width:100%}
+ .propertytabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:static;overflow:visible;gap:6px}
+ .propertytabs button{min-width:0;white-space:normal;overflow-wrap:anywhere;width:100%;line-height:1.2}
+ .map-shell,.map-area,.detailgrid,.personal-note-grid{grid-template-columns:minmax(0,1fr)}
+ .life-side,.life-map,.maplegend{max-width:100%;min-width:0}
+ .mapcanvas{height:clamp(220px,48dvh,360px)}
+}
+@media(max-width:360px){.propertymast .factline{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(orientation:landscape) and (max-height:550px) and (max-width:950px){
+ dialog{width:calc(100% - 14px);max-width:calc(100% - 14px);max-height:calc(100dvh - 14px);overflow-x:hidden}
+ .modalbody{padding:10px}.modalhead{padding:6px 12px}
+ .propertymast{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px}
+ .propertymast .modalpic{min-height:0;aspect-ratio:1.65;max-height:60dvh;height:auto}
+ .price-card{padding:10px}.propertymast .price{font-size:25px}
+ .propertymast .factline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .propertymast .facttile{min-width:0;padding:6px 4px}.propertymast .facttile b{font-size:14px}
+ .propertytabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:static;overflow:visible}
+ .propertytabs button{min-width:0;white-space:normal;font-size:13px;padding:6px}
+ .map-shell{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}.map-area{grid-template-columns:minmax(0,1fr)}.mapcanvas{height:240px}
+}
+
 </style></head><body>
 <header><div class="bar"><div class="brand"><div class="logo" aria-hidden="true">⌂</div><div><strong>Homestead HQ</strong><small>Rich &amp; Tiffany · HQ Preview</small></div></div><div class="toggle"><button id="full" aria-pressed="false">Main HQ</button><button id="explore" aria-pressed="true">Explore Mode</button><button id="titleRecentBtn" aria-pressed="false">What’s Changed</button></div><div class="person"><label class="label" for="person">Viewing as</label><select id="person"><option>Tiffany</option><option>Rich</option></select></div></div></header>
 <main id="main">
