@@ -420,7 +420,22 @@ function hq7138WaterKind(props){
  else return null; // connectors and artificial paths do not establish actual mapped surface water.
  return {label,color,dash,name:typeof v.gnis_name==='string'?v.gnis_name.trim():''};
 }
-function hq7138Polygons(g){return !g?[]:g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];}
+// DREAM BIG/cloud parcels may retain the Firestore-safe coordinatesJson encoding.
+// Decode a view-only copy, keep polygon holes and multipolygon structure, and reject broken topology.
+function hq7138Polygons(g){
+ if(!g||!['Polygon','MultiPolygon'].includes(g.type))return [];
+ let coords=g.coordinates;
+ if(!Array.isArray(coords)&&typeof g.coordinatesJson==='string'){try{coords=JSON.parse(g.coordinatesJson)}catch{return []}}
+ if(!Array.isArray(coords)||!coords.length)return [];
+ const polys=g.type==='Polygon'?[coords]:coords;
+ const validRing=r=>Array.isArray(r)&&r.length>=4&&r.length<=2000&&r.every(pt=>Array.isArray(pt)&&pt.length>=2&&Number.isFinite(Number(pt[0]))&&Number.isFinite(Number(pt[1]))&&pt[0]!==null&&pt[1]!==null&&Math.abs(Number(pt[0]))<=180&&Math.abs(Number(pt[1]))<=90);
+ if(!polys.every(p=>Array.isArray(p)&&p.length&&p.every(validRing)))return [];
+ return polys.map(p=>p.map(r=>r.map(pt=>[Number(pt[0]),Number(pt[1])])));
+}
+function hqMapParcelGeometry(p){
+ const g=p?.parcelBoundary,polys=hq7138Polygons(g);
+ return polys.length?{type:g.type,coordinates:g.type==='Polygon'?polys[0]:polys}:null;
+}
 function hq7138Inside(pt,ring){
  let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [x,y]=ring[i],[xx,yy]=ring[j];if((y>pt[1])!==(yy>pt[1])&&pt[0]<(xx-x)*(pt[1]-y)/(yy-y)+x)inside=!inside;}return inside;
 }
@@ -463,7 +478,7 @@ async function hq7138HydroData(bounds){
 }
 const HQ7138_WATER_KEY='<div style="display:grid;gap:4px;font-size:.76rem"><span><i style="display:inline-block;width:20px;border-top:3px solid #70d9ff"></i> Perennial stream / river</span><span><i style="display:inline-block;width:20px;border-top:3px dashed #8ee3ee"></i> Intermittent / drainage</span><span><i style="display:inline-block;width:20px;border-top:3px dashed #b9dbe8"></i> Canal / ditch</span><span><i style="display:inline-block;width:20px;border-top:3px dotted #8ee3ee"></i> Ephemeral / dry wash / other flow</span><span><i style="display:inline-block;width:20px;height:8px;background:#39bdf480;border:1px solid #39bdf4"></i> Lake, pond, reservoir</span><span><i style="display:inline-block;width:20px;border-top:3px dotted #80e0cb"></i> Swamp / marsh</span><span>Faded lines / areas = nearby, not intersecting mapped outline.</span><span>Near-property USGS coverage only; present-day flow, ownership and unrecorded ravines are not verified.</span></div>';
 function hq7138WaterLayer(L,map,p,loc,matched=true){
- const parcel=p?.parcelBoundary,hasParcel=hq7138Polygons(parcel).length>0;
+ const parcel=hqMapParcelGeometry(p),hasParcel=!!parcel;
  const bounds=hq7138HydroBounds(loc,parcel);
  const pane='hq7138Hydro';map.createPane(pane).style.zIndex='390';
  let generation=0,disposed=false,loaded=false,status='Off',loadedStatus='',listener=null,canPlace=null,opened=null;
