@@ -527,7 +527,12 @@ function hq71214Basemaps(L,map,{nativeEsri=19,maxZoom=20,onChange=()=>{},onTermi
   if(!types[kind]||transitioning)return;transitioning=true;try{for(const [k,l] of Object.entries(types))if(k!==kind&&map.hasLayer(l))map.removeLayer(l);if(!map.hasLayer(types[kind]))types[kind].addTo(map);active=kind;onChange(kind);if(message)showNotice(message)}finally{transitioning=false}
  }
  map.on('baselayerchange',e=>{const hit=Object.keys(types).find(k=>types[k]===e.layer);if(hit&&!transitioning){active=hit;onChange(hit)}});
- function guard(layer,kind,fallback,label){let errors=0,loaded=0;layer.on('loading',()=>{errors=0;loaded=0});layer.on('tileload',()=>{loaded++});layer.on('tileerror',()=>{if(active===kind&&++errors===4&&!loaded){if(fallback)select(fallback,label);else{showNotice(label);onTerminalError()}}})}
+ function guard(layer,kind,fallback,label){let errors=0,loaded=0,handled=false;
+  const recover=()=>{if(handled||active!==kind||!errors||loaded)return;handled=true;if(fallback)select(fallback,label);else{showNotice(label);onTerminalError()}};
+  layer.on('loading',()=>{errors=0;loaded=0;handled=false});layer.on('tileload',()=>{loaded++});
+  layer.on('tileerror',()=>{errors++;if(errors>=4)recover()});
+  layer.on('load',recover);
+ }
  guard(hybridImage,'hybrid','usgs','Aerial tiles unavailable; using USGS aerial.');guard(transport,'hybrid','aerial','Road labels unavailable; showing aerial.');guard(places,'hybrid','aerial','Place labels unavailable; showing aerial.');guard(aerial,'aerial','usgs','Esri aerial unavailable; using USGS.');guard(usgs,'usgs','street','Aerial unavailable; showing streets.');guard(street,'street',null,'Street tiles unavailable; map overlays retained.');
  map.once('unload',()=>clearTimeout(noticeTimer));
  return {menu,types,select,active:()=>active,nativeZoom:()=>active==='usgs'?16:active==='street'?19:nativeEsri};
@@ -540,8 +545,8 @@ function setMapBase(k){
  hq71214ExploreBases.select(k);
 }
 async function initMap(p){
- try{const found=await maps();if(!current||current.id!==p.id||tab!=='lifestyle'||!$('mapCanvas'))return;
- if(!window.L){$('mapStatus').textContent='Map library unavailable';$('mapCanvas').innerHTML='<p class="map-inactive">Map could not load. The saved lifestyle research remains available on the left.</p>';return}
+ try{const found=await maps();if(!current||current.id!==p.id||tab!=='lifestyle'||!$('mapCanvas'))return;if(map&&map.getContainer()===$('mapCanvas')){map.invalidateSize({animate:false,pan:false});return;}
+ if(!window.L)throw Error('Map library unavailable');
  if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)){$('mapStatus').textContent='No saved map location';return} map=L.map('mapCanvas',{zoomControl:true,maxZoom:20,zoomSnap:.25,zoomDelta:.75,zoomAnimation:!matchMedia('(prefers-reduced-motion: reduce)').matches,fadeAnimation:!matchMedia('(prefers-reduced-motion: reduce)').matches,scrollWheelZoom:true,preferCanvas:true}).setView([p.lat,p.lon],15);
  setMapBase(hq71214ExploreChoice);mapGroup=L.layerGroup().addTo(map);const fema=hq7138ExploreFema(L,map),water=hq7138WaterLayer(L,map,{parcelBoundary:p.boundary},[p.lat,p.lon],false);hq7138BindWaterKey({map,fema,water},document);
  L.marker([p.lat,p.lon],{icon:L.divIcon({className:'hq-property-reference-pin',html:"<span aria-hidden=\"true\" style=\"display:grid;place-items:center;width:25px;height:25px;border:2px solid #fff5dc;border-radius:50%;background:#13291d;color:#ffd06a;font:bold 20px/1 system-ui;box-shadow:0 1px 5px #000b\">⌂</span>",iconSize:[29,29],iconAnchor:[14,14]}),interactive:false,keyboard:false,zIndexOffset:1000,title:'Property location'}).addTo(map);
@@ -549,8 +554,8 @@ async function initMap(p){
  let rows=found[p.id]||[];mapEntries=Object.fromEntries(rows.map(r=>[r.id,r]));
  resetMap(false);renderLegend();
  document.querySelectorAll('.life-topic').forEach(el=>el.addEventListener('toggle',()=>{if(el.dataset.syncing==='yes'){delete el.dataset.syncing;return}if(el.open)setMapCategory(el.dataset.life,true);else if(mapCategory===el.dataset.life)resetMap(false)}));
- $('mapStatus').textContent=rows.length+' saved map findings';setTimeout(()=>{if(map)map.invalidateSize()},80);
- }catch(e){if($('mapStatus'))$('mapStatus').textContent='Map unavailable in this browser';console.warn('Map display',e)}
+ $('mapStatus').textContent=rows.length+' saved map findings';const currentMap=map,node=map.getContainer();let pendingFit=true;const refit=()=>{if(map!==currentMap||!node.isConnected||node.clientWidth<2||node.clientHeight<2)return;map.invalidateSize({animate:false,pan:false});if(pendingFit){pendingFit=false;if(mapLayer?.getBounds().isValid())map.fitBounds(mapLayer.getBounds(),{maxZoom:hq71214ExploreBases?.nativeZoom()||19,padding:[35,35],animate:false});else map.setView([p.lat,p.lon],15,{animate:false})}};requestAnimationFrame(refit);if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(refit);ro.observe(node);currentMap.once('unload',()=>ro.disconnect())}
+ }catch(e){if(!current||current.id!==p.id||tab!=='lifestyle')return;disposeMap();const status=$('mapStatus'),canvas=$('mapCanvas');if(status)status.textContent='Map could not start';if(canvas){const msg=document.createElement('p');msg.className='map-inactive';msg.textContent='Saved Lifestyle findings remain available. ';const retry=document.createElement('button');retry.type='button';retry.className='btn';retry.textContent='Retry map';retry.onclick=()=>{canvas.replaceChildren();initMap(p)};msg.append(retry);canvas.replaceChildren(msg)}console.warn('Map display',e)}
 }
 function resetMap(sync=true){if(!map)return;$('mapStatus').textContent=Object.keys(mapEntries).length+' saved map findings';routeSeq++;mapCategory='';selectedMap='';map.closePopup();mapGroup.clearLayers();if(mapLayer?.getBounds().isValid())map.flyToBounds(mapLayer.getBounds(),{maxZoom:(hq71214ExploreBases?.nativeZoom()||19),padding:[40,40],duration:.7});else map.flyTo([current.lat,current.lon],15,{duration:.7});for(const r of Object.values(mapEntries))if(!r.regional&&['point','polygon','line'].includes(r.kind)&&r.category!=='future growth')addFeature(r,false);if(sync)document.querySelectorAll('.life-topic[open]').forEach(el=>{el.dataset.syncing='yes';el.open=false});renderLegend()}
 function featureColor(r){return r.color||catMeta[r.category]?.[1]||'#c7ddab'}
