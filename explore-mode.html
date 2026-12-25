@@ -135,7 +135,7 @@ main.explore-faves-mode{max-width:1800px}
       .map-foot.hq7138-map-info>div{margin:5px 0}
       .leaflet-control-attribution{font-size:10px!important;line-height:1.16!important;padding:1px 4px!important;max-width:98%;white-space:normal;overflow-wrap:anywhere}
     </style>
-</head><body>
+<style>.hq-pn-meta{font-size:11px;color:var(--muted,#a9b9af);min-width:0;overflow-wrap:anywhere}.hq-pn-meta small{font-size:11px}.hq-pn-history{margin:3px 0 5px;max-width:100%}.hq-pn-history summary{cursor:pointer;font-size:11px;color:var(--accent,#c7ddab)}.hq-pn-history>div{border-top:1px solid var(--line,#354943);padding:4px 0}.hq-pn-history p{white-space:pre-wrap;max-height:180px;overflow:auto;margin:3px 0;font-size:12px;color:var(--text,#eef2eb)}.hq-notes-summary-row .hq-pn-meta{grid-column:2;flex-basis:100%}</style><style>.hq7141-revision{font-size:.74rem;line-height:1.25;color:#bac8bb;margin:4px 0;text-align:left;overflow-wrap:anywhere}.hq7141-revision small{display:block;color:inherit}.hq7141-revision details{margin:3px 0}.hq7141-revision summary{cursor:pointer;color:#b8d8a9;font-size:.74rem}.hq7141-earlier{border-left:2px solid #77906d;padding:3px 7px;margin:4px 0}.hq7141-earlier p{white-space:pre-wrap;margin:2px 0;font-size:inherit;color:inherit}.hq7141-revision:empty{display:none}</style></head><body>
 <header><div class="bar"><div class="brand"><div class="logo" aria-hidden="true">⌂</div><div><strong>Homestead HQ</strong><small>Rich &amp; Tiffany · HQ Preview</small></div></div><div class="toggle"><button id="full" aria-pressed="false">Main HQ</button><button id="explore" aria-pressed="true">Explore Mode</button><button id="titleRecentBtn" aria-pressed="false">What’s Changed</button></div><div class="person"><label class="label" for="person">Viewing as</label><select id="person"><option>Tiffany</option><option>Rich</option></select><button type="button" class="couch-toggle" data-couch-toggle hidden aria-pressed="false">🛋️ Couch: Off</button></div></div></header>
 <main id="main">
 <section class="hero"><div class="herotext"><div class="eyebrow">Your Hill Country house hunt</div><h1>Find the place<br>that feels like home.</h1><p>Explore the views, imagine life there and save the homes you want to look at together. The deeper research is always within reach.</p><button class="primary" onclick="document.getElementById('properties').scrollIntoView()">Explore properties</button></div><div class="heroimg"><img id="heroPhoto" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Hill_Country_Sunrise_-_Enchanted_Rock%2C_Texas_%2850756054336%29.jpg/1280px-Hill_Country_Sunrise_-_Enchanted_Rock%2C_Texas_%2850756054336%29.jpg" referrerpolicy="no-referrer" alt="Pink sunrise over rolling Texas Hill Country"><div class="caption">Hill Country · Enchanted Rock</div></div></section>
@@ -193,7 +193,14 @@ function renderPending(id){
 function favoriteGroup(p){const r=state.favorites.Rich?.includes(p.id),t=state.favorites.Tiffany?.includes(p.id);return r&&t?'mutual':r?'rich':t?'tiffany':''}
 function updateCounts(){$('queueCount').textContent='('+props.filter(isInquiry).length+')';$('favCount').textContent='('+props.filter(p=>favoriteGroup(p)).length+')'}
 function updateControlValues(id){const p=prop(id);if(!p)return;document.querySelectorAll('[data-preference]').forEach(el=>{if(el.dataset.preference===id&&el!==document.activeElement)el.value=prefOf(p,el.dataset.who||state.person)});document.querySelectorAll('[data-intent]').forEach(el=>{if(el.dataset.intent===id&&el!==document.activeElement){el.value=p.intent||'Watchlist';el.dataset.currentIntent=el.value}})}
-function setOwnerData(m){for(const n of ['Rich','Tiffany']){if(m.notes&&Object.hasOwn(m.notes,n))state.notes[n][m.id]=m.notes[n];if(m.photoHL&&Object.hasOwn(m.photoHL,n))state.photoHL[n][m.id]=Array.isArray(m.photoHL[n])?m.photoHL[n]:[];if(m.criterion&&Object.hasOwn(m.criterion,n)){seed[n]??={criterion:{}};seed[n].criterion[m.id]=m.criterion[n]||[]}}}
+const hqPNExploreHistory={Rich:{},Tiffany:{}};function hqPNHistoryMarkup(record,value){
+ const stamp=at=>at&&Number.isFinite(Date.parse(at))?new Date(at).toLocaleString('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})+' CT':'Undated';
+ const prior=Array.isArray(record?.prior)?record.prior:[];
+ const stampText=record?.latestAt?'Edited '+stamp(record.latestAt):'Undated note';
+ return '<div class="hq-pn-meta"><small>'+esc(stampText)+'</small>'+(prior.length||record?.omitted?'<details class="hq-pn-history"><summary>Prior wording ('+prior.length+')</summary>'+prior.map(v=>'<div><small>'+esc(stamp(v.at))+(v.truncated?' · excerpt':'')+'</small><p>'+esc(v.text||'(Note cleared)')+'</p></div>').join('')+(record?.omitted?'<small>'+esc(record.omitted)+' older revisions not retained (storage limit).</small>':'')+'</details>':'')+'</div>';
+}
+
+function setOwnerData(m){for(const n of ['Rich','Tiffany']){if(m.notes&&Object.hasOwn(m.notes,n))state.notes[n][m.id]=m.notes[n];if(m.noteHistory&&Object.hasOwn(m.noteHistory,n))hqPNExploreHistory[n][m.id]=m.noteHistory[n];if(m.photoHL&&Object.hasOwn(m.photoHL,n))state.photoHL[n][m.id]=Array.isArray(m.photoHL[n])?m.photoHL[n]:[];if(m.criterion&&Object.hasOwn(m.criterion,n)){seed[n]??={criterion:{}};seed[n].criterion[m.id]=m.criterion[n]||[]}}}
 function isInquiry(p){return /^serious inquiry$/i.test(String(p?.intent||''))}
 const preferences=['Not Yet Rated','Favorite','Love','Like','Okay / Compromise'];
 const preferenceIcons={'Not Yet Rated':'–','Favorite':'★','Love':'♥','Like':'👍','Okay / Compromise':'🤝'};
@@ -306,7 +313,34 @@ function photoIndexes(p){return p.photos.map((_,i)=>i).filter(i=>!onlyHL||allHL(
 function stepPhoto(delta){const ids=photoIndexes(current); if(!ids.length)return;photo=ids[(Math.max(0,ids.indexOf(photo))+delta+ids.length)%ids.length];renderProperty();scrollPhotoThumb()}
 function scrollPhotoThumb(){requestAnimationFrame(()=>document.querySelector('.photostrip [aria-pressed=true]')?.scrollIntoView({inline:'nearest',block:'nearest',behavior:'smooth'}))}
 function scrollPropertyTabs(){requestAnimationFrame(()=>document.querySelector('.propertytabs')?.scrollIntoView({block:'start',behavior:'smooth'}))}
-function getHighlightMarkup(h,p,thumb=false){const i=(p.photos||[]).findIndex(a=>photoIdentity(a.url)===photoIdentity(h.url));return '<div class="hlight '+(/concern/i.test(h.kind)?'concern':'')+'">'+(thumb&&i>=0?'<button class="ghost" data-pick-photo="'+i+'" style="float:left;padding:0;border:0"><img src="'+esc(p.photos[i].url)+'" loading="lazy" referrerpolicy="no-referrer" alt="Highlighted photo"></button>':'')+'<small>'+hlIcon(h.kind)+' '+esc(h.name)+' · '+esc(h.kind||'Note')+(thumb&&i>=0?' · Photo '+(i+1):'')+'</small>'+esc(h.text)+(canEditWho(h.name)&&i>=0?'<div><button class="ghost" data-hq-photo-edit="'+i+'">Manage in HQ gallery</button></div>':'')+'</div>'}
+
+// Human note revision history; older wording without a date remains undated.
+function hq7141StampISO(v){
+ if(!v)return '';try{if(typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v))return v;if(typeof v?.toDate==='function')v=v.toDate();else if(typeof v==='object'&&!(v instanceof Date)&&Number.isFinite(v.seconds))v=new Date(v.seconds*1000+Math.floor((v.nanoseconds||0)/1e6));else if(typeof v==='string'&&!/^\d{4}-\d\d-\d\d(?:T.*)?$/.test(v))return '';const d=v instanceof Date?v:new Date(v);return Number.isFinite(d.getTime())?d.toISOString():''}catch{return ''}
+}
+function hq7141StampLabel(v){const iso=hq7141StampISO(v);return iso.length===10?iso+' (time not recorded)':iso?new Date(iso).toLocaleString('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})+' CT':'Date not recorded'}
+function hq7141RevText(r){return String(r?.text??r?.note??'')}
+function hq7141RevSnapshot(r,max=5000){
+ const text=hq7141RevText(r),out={text:text.slice(0,max),at:hq7141StampISO(r?.updatedAt||r?.createdAt||r?.at)};
+ if(r?.kind)out.kind=String(r.kind).slice(0,25);if(Number.isFinite(r?.level))out.level=r.level;if(r?.author)out.author=String(r.author).slice(0,25);
+ if(text.length>max||r?.truncated)out.truncated=true;return out;
+}
+function hq7141RevRows(r,max=5000){return Array.isArray(r?.revisions)?r.revisions.filter(x=>x&&typeof x.text==='string').slice(-8).map(x=>hq7141RevSnapshot(x,max)):[]}
+function hq7141RevMeta(prior,next,at=new Date().toISOString(),coalesce=false,max=5000){
+ const same=hq7141RevText(prior)===hq7141RevText(next)&&String(prior?.kind||'')===String(next?.kind||'')&&(prior?.level??0)===(next?.level??0);
+ if(same)return {updatedAt:hq7141StampISO(prior?.updatedAt||prior?.createdAt),revisions:hq7141RevRows(prior,max),revisionOverflow:Math.max(0,Number(prior?.revisionOverflow)||0)};
+ let revisions=hq7141RevRows(prior,max),overflow=Math.max(0,Number(prior?.revisionOverflow)||0);
+ if(!coalesce&&(hq7141RevText(prior)||prior?.level||prior?.updatedAt||prior?.createdAt)){revisions.push(hq7141RevSnapshot(prior,max));if(revisions.length>8){overflow+=revisions.length-8;revisions=revisions.slice(-8)}}
+ return {updatedAt:hq7141StampISO(at),revisions,revisionOverflow:overflow};
+}
+function hq7141RevMarkup(r,show=true){
+ const rows=hq7141RevRows(r),overflow=Math.max(0,Number(r?.revisionOverflow)||0);
+ if(!show)return '';
+ const current=r?.updatedAt||r?.createdAt;
+ return '<div class="hq7141-revision"><small>Last saved: '+esc(hq7141StampLabel(current))+'</small>'+(rows.length?'<details><summary>Earlier wording ('+rows.length+')</summary>'+rows.slice().reverse().map(x=>'<div class="hq7141-earlier"><small>'+esc(hq7141StampLabel(x.at))+(x.author?' · '+esc(x.author):'')+(x.kind?' · '+esc(x.kind):'')+(Number.isFinite(x.level)?' · Flame '+esc(String(x.level)):'')+'</small><p>'+esc(x.text||(x.level?'No written comment':'Cleared'))+(x.truncated?' [older wording shortened]':'')+'</p></div>').join('')+(overflow?'<small>'+overflow+' older revision'+(overflow===1?'':'s')+' outside retained history.</small>':'')+'</details>':'')+'</div>';
+}
+
+function getHighlightMarkup(h,p,thumb=false){const i=(p.photos||[]).findIndex(a=>photoIdentity(a.url)===photoIdentity(h.url));return '<div class="hlight '+(/concern/i.test(h.kind)?'concern':'')+'">'+(thumb&&i>=0?'<button class="ghost" data-pick-photo="'+i+'" style="float:left;padding:0;border:0"><img src="'+esc(p.photos[i].url)+'" loading="lazy" referrerpolicy="no-referrer" alt="Highlighted photo"></button>':'')+'<small>'+hlIcon(h.kind)+' '+esc(h.name)+' · '+esc(h.kind||'Note')+(thumb&&i>=0?' · Photo '+(i+1):'')+'</small>'+esc(h.text)+hq7141RevMarkup(h)+(canEditWho(h.name)&&i>=0?'<div><button class="ghost" data-hq-photo-edit="'+i+'">Manage in HQ gallery</button></div>':'')+'</div>'}
 function ownPhotoHighlight(p,url,who=state.person){return allHL(p,url).find(h=>h.name===who)||null}
 
 function openHighlightEditor(who=state.person){
@@ -488,9 +522,9 @@ function ownerNotes(p){
  const names=state.person==='Rich'?['Rich','Tiffany']:['Tiffany','Rich'];
  const boxes=names.map(who=>{
   const saved=state.notes[who][p.id]||'',general=noteDrafts.get(noteKey(p.id,who))?.value??saved,editable=canEditWho(who);
-  return '<div class="detailbox"><div class="person-note-title">'+esc(who)+'’s personal notes</div>'+(editable?'<textarea data-note-input="'+esc(who)+'" aria-label="'+esc(who+' personal notes')+'" rows="5" placeholder="What do you like? What should we ask?" '+(pending.has(p.id)?'disabled':'')+'>'+esc(general)+'</textarea><div class="couch-note-actions"><button data-note-save="'+esc(who)+'" class="primary" '+(pending.has(p.id)?'disabled':'')+'>Save '+esc(who)+'’s note</button></div>':'<p style="white-space:pre-wrap">'+esc(saved||'No saved note for this property.')+'</p>')+'</div>';
+  return '<div class="detailbox"><div class="person-note-title">'+esc(who)+'’s personal notes</div>'+(editable?'<textarea data-note-input="'+esc(who)+'" aria-label="'+esc(who+' personal notes')+'" rows="5" placeholder="What do you like? What should we ask?" '+(pending.has(p.id)?'disabled':'')+'>'+esc(general)+'</textarea><div class="couch-note-actions"><button data-note-save="'+esc(who)+'" class="primary" '+(pending.has(p.id)?'disabled':'')+'>Save '+esc(who)+'’s note</button></div>':'<p style="white-space:pre-wrap">'+esc(saved||'No saved note for this property.')+'</p>')+(saved||hqPNExploreHistory[who][p.id]?hqPNHistoryMarkup(hqPNExploreHistory[who][p.id],saved):'')+'</div>';
  }).join('');
- return '<div class="detailbox"><h3>Personal Notes &amp; Highlights</h3><p>Save notes under the named person. They are shared with Main HQ.</p><button class="ghost" data-hq-highlights="'+esc(p.id)+'">Open HQ highlights</button></div><div class="personal-note-grid">'+boxes+'</div><h3 style="margin:18px 0 6px">Property / Assessment Highlights</h3>'+(criterion.length?criterion.map(h=>'<div class="hlight"><small>'+esc(h.name)+' · '+esc(h.criterion)+'</small>'+esc(h.text)+'</div>').join(''):'<div class="detailbox dim">No assessment highlights.</div>')+'<h3 style="margin:18px 0 6px">Photo Highlights ('+highlights.length+')</h3>'+(highlights.length?highlights.map(h=>getHighlightMarkup(h,p,true)).join(''):'<div class="detailbox dim">No photo highlights yet.</div>');
+ return '<div class="detailbox"><h3>Personal Notes &amp; Highlights</h3><p>Save notes under the named person. They are shared with Main HQ.</p><button class="ghost" data-hq-highlights="'+esc(p.id)+'">Open HQ highlights</button></div><div class="personal-note-grid">'+boxes+'</div><h3 style="margin:18px 0 6px">Property / Assessment Highlights</h3>'+(criterion.length?criterion.map(h=>'<div class="hlight"><small>'+esc(h.name)+' · '+esc(h.criterion)+'</small>'+esc(h.text)+hq7141RevMarkup(h)+'</div>').join(''):'<div class="detailbox dim">No assessment highlights.</div>')+'<h3 style="margin:18px 0 6px">Photo Highlights ('+highlights.length+')</h3>'+(highlights.length?highlights.map(h=>getHighlightMarkup(h,p,true)).join(''):'<div class="detailbox dim">No photo highlights yet.</div>');
 }
 function research(p){return '<div class="detailbox"><h3>Research &amp; alerts</h3>'+alertsMarkup(p)+'<p>Detailed evidence, grades, verification, ownership estimates and additional research are available in Main HQ.</p><div class="photo-tools"><button data-hq-highlights="'+esc(p.id)+'">Open HQ highlights</button><button data-hq-details="'+esc(p.id)+'">Open Main HQ</button></div>'+(listingLink(p)?'<p>'+listingLink(p)+'</p>':'')+'</div>'}
 function renderProperty(){
