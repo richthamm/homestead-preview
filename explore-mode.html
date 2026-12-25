@@ -129,7 +129,13 @@ main.explore-faves-mode{max-width:1800px}
 .preference-control select:has(option:checked[value="Okay / Compromise"]),.preference-control select option[value="Okay / Compromise"]{color:#e6ce95!important}
 .preference-control select:has(option:checked[value="Not Yet Rated"]),.preference-control select option[value="Not Yet Rated"]{color:#aab9b1!important}
 .fav-group h3,.fav-group .fav-accordion{color:#ffd64a!important}
-</style></head><body>
+</style><style id="hqNeedsInfoExplore">[data-intent][data-current-intent="Needs Info"],[data-intent] option[value="Needs Info"],#intentFilter option[value="Needs Info"]{color:#8bdcff}.inquiry-action select{width:100%;min-width:0}.inquiry-action{padding:0;min-width:0}</style><style id="hq7138-explore-map-info">
+      .map-foot.hq7138-map-info{font-size:11px;line-height:1.2;padding:0;margin-top:3px}
+      .map-foot.hq7138-map-info summary{cursor:pointer;font-weight:600;width:max-content;max-width:100%}
+      .map-foot.hq7138-map-info>div{margin:5px 0}
+      .leaflet-control-attribution{font-size:10px!important;line-height:1.16!important;padding:1px 4px!important;max-width:98%;white-space:normal;overflow-wrap:anywhere}
+    </style>
+</head><body>
 <header><div class="bar"><div class="brand"><div class="logo" aria-hidden="true">⌂</div><div><strong>Homestead HQ</strong><small>Rich &amp; Tiffany · HQ Preview</small></div></div><div class="toggle"><button id="full" aria-pressed="false">Main HQ</button><button id="explore" aria-pressed="true">Explore Mode</button><button id="titleRecentBtn" aria-pressed="false">What’s Changed</button></div><div class="person"><label class="label" for="person">Viewing as</label><select id="person"><option>Tiffany</option><option>Rich</option></select><button type="button" class="couch-toggle" data-couch-toggle hidden aria-pressed="false">🛋️ Couch: Off</button></div></div></header>
 <main id="main">
 <section class="hero"><div class="herotext"><div class="eyebrow">Your Hill Country house hunt</div><h1>Find the place<br>that feels like home.</h1><p>Explore the views, imagine life there and save the homes you want to look at together. The deeper research is always within reach.</p><button class="primary" onclick="document.getElementById('properties').scrollIntoView()">Explore properties</button></div><div class="heroimg"><img id="heroPhoto" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Hill_Country_Sunrise_-_Enchanted_Rock%2C_Texas_%2850756054336%29.jpg/1280px-Hill_Country_Sunrise_-_Enchanted_Rock%2C_Texas_%2850756054336%29.jpg" referrerpolicy="no-referrer" alt="Pink sunrise over rolling Texas Hill Country"><div class="caption">Hill Country · Enchanted Rock</div></div></section>
@@ -137,7 +143,7 @@ main.explore-faves-mode{max-width:1800px}
 <div class="fullonly"><div class="fulltools"><span class="tag">Regular &amp; Dream Big</span><span class="tag">GVR / DR</span><span class="tag">Grades &amp; evidence</span><span class="tag">Personal notes</span><span class="tag">Explore &amp; Plan</span></div><p class="dim">Use Main HQ to access the full research and worklists.</p></div>
 <div id="queuePanel" hidden class="queue"></div>
 <section id="properties"><div class="sectionhead"><div><h2 id="listTitle">Discover your next home</h2><p id="listSubtitle">Start with what you love. Investigate what matters.</p></div><span id="shown" class="dim"></span></div>
-<div class="controls"><button id="allHomesBack" hidden type="button">← All homes</button><input class="search" id="search" placeholder="Search address or town" aria-label="Search address or town"><button data-filter="all" aria-pressed="true">All homes</button><button data-filter="Regular" aria-pressed="false">Regular</button><button data-filter="Dream Big" aria-pressed="false">Dream Big</button><select id="sort" aria-label="Sort properties"><option value="recommended">Featured</option><option value="price">Price: low to high</option><option value="acres">Acres: most first</option><option value="commute">Shortest work drive</option></select></div>
+<div class="controls"><button id="allHomesBack" hidden type="button">← All homes</button><input class="search" id="search" placeholder="Search address or town" aria-label="Search address or town"><button data-filter="all" aria-pressed="true">All homes</button><button data-filter="Regular" aria-pressed="false">Regular</button><button data-filter="Dream Big" aria-pressed="false">Dream Big</button><select id="intentFilter" aria-label="Shared intent filter"><option value="all">All intents</option><option value="Watchlist">Monitoring</option><option value="Price Watch">Price Watch</option><option value="Serious inquiry">Serious Inquiry</option><option value="Needs Info">🔍 Needs Info</option><option value="HOLD">Hold</option></select><select id="sort" aria-label="Sort properties"><option value="recommended">Featured</option><option value="price">Price: low to high</option><option value="acres">Acres: most first</option><option value="commute">Shortest work drive</option></select></div>
 <div class="grid" id="cards"></div><div id="comparebar" hidden><strong id="compareCount">0 selected</strong><button id="compareOpen">Compare homes</button><button id="compareClear">Clear</button></div></section>
 <footer class="foot">Explore Mode · Homestead HQ<br>Shared worklists and your personal preferences, notes &amp; highlights.<br><small>Landscape: <a href="https://commons.wikimedia.org/wiki/File:Hill_Country_Sunrise_-_Enchanted_Rock,_Texas_(50756054336).jpg" target="_blank" rel="noopener noreferrer">G. Lamar Yancy</a> · <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener noreferrer">CC BY 2.0</a></small></footer>
 </main><dialog id="dialog"><div class="modalhead"><strong id="dialogTitle">Property</strong><div class="couch-header-actions"><button type="button" class="couch-toggle" data-couch-toggle hidden aria-pressed="false">🛋️ Couch: Off</button><button id="close" aria-label="Close dialog">✕ Close</button></div></div><div class="modalbody" id="dialogBody"></div></dialog><div class="toast" hidden id="toast" role="status"></div>
@@ -171,8 +177,8 @@ function requestCouch(){
 }
 function renderPending(id){
  const p=prop(id);
- document.querySelectorAll('[data-preference],[data-inquiry]').forEach(el=>{
-  if((el.dataset.preference||el.dataset.inquiry)!==id)return;
+ document.querySelectorAll('[data-preference],[data-intent]').forEach(el=>{
+  if((el.dataset.preference||el.dataset.intent)!==id)return;
   el.disabled=pending.has(id)||(el.dataset.preference?(!canEditWho(el.dataset.who||state.person)||p?.editable===false):p?.intentEditable===false);
   el.setAttribute('aria-busy',String(pending.has(id)));
  });
@@ -186,7 +192,7 @@ function renderPending(id){
 }
 function favoriteGroup(p){const r=state.favorites.Rich?.includes(p.id),t=state.favorites.Tiffany?.includes(p.id);return r&&t?'mutual':r?'rich':t?'tiffany':''}
 function updateCounts(){$('queueCount').textContent='('+props.filter(isInquiry).length+')';$('favCount').textContent='('+props.filter(p=>favoriteGroup(p)).length+')'}
-function updateControlValues(id){const p=prop(id);if(!p)return;document.querySelectorAll('[data-preference]').forEach(el=>{if(el.dataset.preference===id&&el!==document.activeElement)el.value=prefOf(p,el.dataset.who||state.person)});document.querySelectorAll('[data-inquiry]').forEach(el=>{if(el.dataset.inquiry===id){const yes=isInquiry(p);el.setAttribute('aria-pressed',String(yes));el.textContent=yes?'✓ Serious Inquiry':'☆ Serious Inquiry';el.dataset.currentIntent=p.intent||'Watchlist'}})}
+function updateControlValues(id){const p=prop(id);if(!p)return;document.querySelectorAll('[data-preference]').forEach(el=>{if(el.dataset.preference===id&&el!==document.activeElement)el.value=prefOf(p,el.dataset.who||state.person)});document.querySelectorAll('[data-intent]').forEach(el=>{if(el.dataset.intent===id&&el!==document.activeElement){el.value=p.intent||'Watchlist';el.dataset.currentIntent=el.value}})}
 function setOwnerData(m){for(const n of ['Rich','Tiffany']){if(m.notes&&Object.hasOwn(m.notes,n))state.notes[n][m.id]=m.notes[n];if(m.photoHL&&Object.hasOwn(m.photoHL,n))state.photoHL[n][m.id]=Array.isArray(m.photoHL[n])?m.photoHL[n]:[];if(m.criterion&&Object.hasOwn(m.criterion,n)){seed[n]??={criterion:{}};seed[n].criterion[m.id]=m.criterion[n]||[]}}}
 function isInquiry(p){return /^serious inquiry$/i.test(String(p?.intent||''))}
 const preferences=['Not Yet Rated','Favorite','Love','Like','Okay / Compromise'];
@@ -196,7 +202,8 @@ function preferenceMarkup(p){
  const persons=editingPeople(),one=who=>'<label class="preference-control"><span>'+esc(persons.length===2?who+' preference':'Your preference')+'</span><select data-preference="'+esc(p.id)+'" data-who="'+esc(who)+'" aria-label="'+esc((persons.length===2?who:'Your')+' preference for '+p.address)+'" '+(pending.has(p.id)?'disabled aria-busy="true"':p.editable===false||!canEditWho(who)?'disabled':'')+'>'+preferences.map(value=>'<option value="'+esc(value)+'" '+(prefOf(p,who)===value?'selected':'')+'>'+esc(preferenceIcons[value]+' '+value)+'</option>').join('')+'</select></label>';
  return persons.length===2?'<div class="couch-pref-pair">'+persons.map(one).join('')+'</div>':one(persons[0]);
 }
-function inquiryMarkup(p){const yes=isInquiry(p);return '<button class="inquiry-action" data-inquiry="'+esc(p.id)+'" data-current-intent="'+esc(p.intent||'Watchlist')+'" aria-pressed="'+yes+'" title="'+esc(yes?'Remove from Serious Inquiry':'Set shared intent to Serious Inquiry')+'" '+(pending.has(p.id)?'disabled aria-busy="true"':p.intentEditable===false?'disabled':'')+'>'+(yes?'✓ Serious Inquiry':'☆ Serious Inquiry')+'</button>'}
+const intentOptions=[['Watchlist','📋 Monitoring'],['Price Watch','$ Price Watch'],['Serious inquiry','★ Serious Inquiry'],['Needs Info','🔍 Needs Info'],['HOLD','⏸ Hold']];
+function inquiryMarkup(p){return '<label class="preference-control inquiry-action"><span>Shared Intent</span><select data-intent="'+esc(p.id)+'" data-current-intent="'+esc(p.intent||'Watchlist')+'" aria-label="Shared Intent" '+(pending.has(p.id)?'disabled aria-busy="true"':p.intentEditable===false?'disabled':'')+'>'+intentOptions.map(([value,label])=>'<option value="'+esc(value)+'" '+((p.intent||'Watchlist')===value?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>'}
 function alertsMarkup(p){const a=p?.alerts||{};if(!a.alert&&!a.risk)return '';return '<div class="alert-row">'+(a.alert?'<button data-alert="'+esc(p.id)+'" aria-label="Open property alerts">⚠️ Alert</button>':'')+(a.risk?'<button data-risk="'+esc(p.id)+'" aria-label="Open purchase risks">⚠️ Risk</button>':'')+'</div>'}
 function listingLink(p,label='Original listing'){return /^https:\/\//i.test(p?.listing||'')?'<a href="'+esc(p.listing)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>':''}
 function cleanConsumer(raw){return String(raw??'').replace(/(?:Paraphrased listing narrative\s*\(not verbatim\)|Listing description\s*\(original\)|Original listing description|Listing narrative|Saved listing narrative)\s*:\s*/gi,'').replace(/\s*(?:[.·;|]|^|\n)\s*(?:Sources?|Evidence source|Source URLs?|Metadata|Research basis|Review date|Verified date)\s*:[^\n]*(?:\n|$)/gi,' ').replace(/\bhttps?:\/\/[^\s<>()\[\]{}]+/gi,'').replace(/\s*\((?:reviewed|checked|retrieved|accessed|updated|saved)\s+[^)]*?\)(?:\s*;)?\s*/gi,' ').replace(/\s*\((?:may reflect an earlier listing snapshot)\)\s*/gi,' ').replace(/\b(?:source|sources)\s*:\s*[.;,]*/gi,'').replace(/\s+[.;,]+(?=\s|$)/g,'.').replace(/[ \t]{2,}/g,' ').replace(/\s+$/,'').trim()}
@@ -216,7 +223,7 @@ window.addEventListener('message',e=>{
   $('recentBtn').disabled=false;$('titleRecentBtn').disabled=false;
   if(old){const refreshed=prop(old.id);if(!refreshed){$('dialog').close();current=null}else if(wasLoaded){const {photos,lifestyle,about,structures,income,travel,boundary,...base}=refreshed;Object.assign(old,base);Object.assign(refreshed,old);current=refreshed}else current=refreshed}
   compare=compare.filter(id=>prop(id));
-  const focused=document.activeElement?.dataset?.preference;
+  const focused=(document.activeElement?.dataset?.preference||document.activeElement?.dataset?.intent);
   if(focused&&m.action==='sync'){updateControlValues(focused);updateCounts()}else render();
   if(current&&$('dialog').open){if(couchChanged&&current.about!==undefined)renderProperty();else updateControlValues(current.id)}
  }
@@ -232,10 +239,10 @@ window.addEventListener('message',e=>{
   setOwnerData(m);
   if(had?.action==='note')noteDrafts.delete(noteKey(m.id,had.extra.who||state.person));
   if(had?.action==='photoAdd')hlDraft=null;
-  if(m.passive&&document.activeElement?.dataset?.preference){updateCounts();updateControlValues(document.activeElement.dataset.preference)}else render();
+  if(m.passive&&(document.activeElement?.dataset?.preference||document.activeElement?.dataset?.intent)){updateCounts();updateControlValues((document.activeElement.dataset.preference||document.activeElement.dataset.intent))}else render();
   if(current?.id===m.id&&$('dialog').open){
    if(p&&p!==current)Object.assign(current,p);if(onlyHL&&!hasAnyHL(current))onlyHL=false;
-   if(m.passive&&(document.activeElement?.matches('[data-note-input],#hlText,#hlKind,[data-preference]')||tab==='lifestyle'||hlDraft))updateControlValues(m.id);else renderProperty();
+   if(m.passive&&(document.activeElement?.matches('[data-note-input],#hlText,#hlKind,[data-preference],[data-intent]')||tab==='lifestyle'||hlDraft))updateControlValues(m.id);else renderProperty();
    renderPending(m.id);
   }
   if(had)toast(m.message||'Saved to HQ');
@@ -248,7 +255,7 @@ window.addEventListener('message',e=>{
  }
 });
 function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').hidden=true,2300)}
-function showScope(s){scope=s;filter='all';$('search').value='';render();$('properties').scrollIntoView({block:'start'})}
+function showScope(s){scope=s;filter='all';$('intentFilter').value='all';$('search').value='';render();$('properties').scrollIntoView({block:'start'})}
 function toggleCompare(id){let i=compare.indexOf(id);if(i>=0)compare.splice(i,1);else if(compare.length<2)compare.push(id);else{toast('Choose two homes at a time');return}render()}
 function status(p){return p.status==='Active'?'Active':p.status}
 function img(p,i=0,cls=''){if(!p.photos?.[i]?.url)return '<div class="noimg">No saved photo</div>';return '<img class="'+cls+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="'+esc(p.address)+' listing photograph '+(i+1)+'" src="'+esc(p.photos[i].url)+'" data-fallback="'+esc(p.photos[i].fallbackUrl||'')+'" data-card-fallback="'+esc(p.cardFallback||'')+'" onerror="fallback(this)">'}
@@ -275,7 +282,7 @@ function render(){
  $('listTitle').textContent=scope==='queue'?'Serious Inquiry':scope==='fav'?'Favorites':'Discover your next home';
  $('listSubtitle').textContent=scope==='queue'?'Properties you or your partner have selected for War Council and further review.':scope==='fav'?'Your individual choices and mutual favorites, shared with Main HQ.':'Start with what you love. Investigate what matters.';
  document.querySelectorAll('[data-filter]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.filter===filter));
- let q=$('search').value.toLowerCase(),a=props.filter(p=>(filter==='all'||p.section===filter)&&(scope!=='fav'||favoriteGroup(p))&&(scope!=='queue'||isInquiry(p))&&[p.address,p.city,...(p.highlights||[])].join(' ').toLowerCase().includes(q));
+ let q=$('search').value.toLowerCase(),a=props.filter(p=>(filter==='all'||p.section===filter)&&($('intentFilter').value==='all'||(p.intent||'Watchlist')===$('intentFilter').value)&&(scope!=='fav'||favoriteGroup(p))&&(scope!=='queue'||isInquiry(p))&&[p.address,p.city,...(p.highlights||[])].join(' ').toLowerCase().includes(q));
  let s=$('sort').value;if(s==='price')a.sort((a,b)=>(a.price??Infinity)-(b.price??Infinity));if(s==='acres')a.sort((a,b)=>(b.acres??0)-(a.acres??0));if(s==='commute')a.sort((a,b)=>(a.commute??99999)-(b.commute??99999));
  $('shown').textContent=a.length+' of '+(scope==='fav'?props.filter(p=>favoriteGroup(p)).length:scope==='queue'?props.filter(isInquiry).length:props.length)+' homes';
  $('cards').classList.toggle('grid',scope!=='fav');
@@ -361,9 +368,120 @@ function overall(p){
  return '<div id="aboutBlock" class="detailbox" style="padding:18px;scroll-margin-top:120px"><div class="proptop">PROPERTY OVERVIEW</div><h2 class="about-header">About Property</h2><p class="dim">'+esc(exploreBuyerLabel(v.aboutKind))+'</p><p class="about-copy">'+esc(about||'Original seller description is not available. See the listing or property details.')+'</p>'+(link?'<p class="about-source">'+link+'</p>':'')+'</div><div class="detailgrid">'+section('HQ Summary',v.summary)+section('Rental Information',v.rental)+alertsMarkup(p)+(p.travel||[]).map(r=>'<article class="detailbox"><h4>'+esc(r.name)+'</h4><p><b>'+esc(r.minutes??'—')+' min</b> · '+esc(r.miles??'—')+' mi</p></article>').join('')+'</div><h3 style="margin:19px 0 8px">Property details</h3><div class="explore-spec-groups">'+groupedPropertyDetails(p.structures)+'</div>'+support;
 }
 const catMeta={
- 'overall outlook':['Overall outlook','#c7ddab'],'recreation':['Recreation','#5ad2ed'],'daily driving':['Daily Driving','#7badf8'],'privacy':['Privacy','#d6b7ff'],'future growth':['Future Growth','#f6b56b'],'motorcycling':['Motorcycling','#b8ef62'],'woodworking':['Woodworking & Craftsmanship','#f8b45f'],'gardening':['Gardening','#e0e47b'],'homesteading':['Homesteading','#85d8a3'],'rentals':['Village & Rental Development','#b3e478'],'family':['Family & Entertaining','#f2a6b4'],'constraints':['Constraints','#ea8c83']};
-const categoryFor=k=>({ 'woodworking & craftsmanship':'woodworking','village & rental development':'rentals','family & entertaining':'family' }[String(k).toLowerCase()]||String(k).toLowerCase());
-function lifestyle(p){return '<div class="detailbox" style="padding:15px"><h2 class="about-header" style="margin:3px 0 7px">Picture life here</h2><p>'+esc(cleanConsumer(p.lifestyle?.['Overall outlook']||p.blurb))+'</p><p class="dim" style="margin-top:8px">Open a topic or a matching map key to zoom in; click a map item for the evidence. Conceptual sites are not surveys or approvals.</p></div><div class="map-shell"><div id="lifeSide" class="life-side">'+Object.entries(p.lifestyle||{}).filter(([k])=>k!=='Overall outlook').map(([k,v])=>'<details class="life-topic" data-life="'+esc(categoryFor(k))+'"><summary>'+esc(k)+'</summary><p>'+esc(cleanConsumer(v))+'</p></details>').join('')+'</div><div class="life-map"><div class="map-toolbar"><button data-maphome="">Property view</button><button data-mapbase="hybrid" aria-pressed="true">Hybrid</button><button data-mapbase="aerial" aria-pressed="false">Esri aerial</button><button data-mapbase="usgs" aria-pressed="false">USGS aerial</button><button data-mapbase="street" aria-pressed="false">Road map</button><span class="dim" id="mapStatus">Loading saved map…</span></div><div class="map-area"><div id="mapCanvas" class="mapcanvas" aria-label="Interactive Lifestyle map"></div><div id="mapLegend" class="maplegend"><h4>Map key</h4></div></div><div class="map-foot">Lime outline = appraisal GIS (not a legal survey). Dashed blue = modeled road-access route. Markings are saved property-specific findings; inferred and conceptual locations are labeled. '+esc(p.boundary?.note||(!p.boundary?'Boundary not verified; no invented outline.':''))+'</div></div></div>'}
+ 'overall outlook':['Overall outlook','#c7ddab'],'recreation':['Recreation','#5ad2ed'],'daily driving':['Daily Driving','#7badf8'],'mls work commutes':['Tiffany’s MLS Commutes','#e7a2ff'],'privacy':['Privacy','#d6b7ff'],'future growth':['Future Growth','#f6b56b'],'motorcycling':['Motorcycling','#b8ef62'],'woodworking':['Woodworking & Craftsmanship','#f8b45f'],'gardening':['Gardening','#e0e47b'],'homesteading':['Homesteading','#85d8a3'],'rentals':['Village & Rental Development','#b3e478'],'family':['Family & Entertaining','#f2a6b4'],'constraints':['Constraints','#ea8c83']};
+const categoryFor=k=>({ 'woodworking & craftsmanship':'woodworking','village & rental development':'rentals','family & entertaining':'family','tiffany’s mls commutes':'mls work commutes' }[String(k).toLowerCase()]||String(k).toLowerCase());
+
+// HQ hydrography: USGS National Hydrography Dataset, property-local area only.
+const HQ7138_NHD='https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer';
+const hq7138HydroCache=new Map();
+function hq7138WaterKind(props){
+ const v=Object.fromEntries(Object.entries(props||{}).map(([k,val])=>[k.toLowerCase(),val])),f=Number(v.ftype),c=Number(v.fcode);
+ let label='',color='#70d9ff',dash=null;
+ if(f===460){if(c===46006){label='Perennial stream / river';}else if(c===46003){label='Intermittent stream / drainage';dash='8 5';color='#8ee3ee';}else if(c===46007){label='Ephemeral stream / drainage';dash='2 5';color='#8ee3ee';}else{label='Stream / river · flow duration unknown';dash='10 3 2 3';color='#97c9ef';}}
+ else if(f===390){label='Lake / pond';color='#39bdf4';if([39001,39005,39006].includes(c)){label+=' · intermittent';dash='5 4';}else if([39004,39009,39010,39011,39012].includes(c))label+=' · mapped perennial';}
+ else if(f===436){label='Reservoir';color='#39bdf4';}
+ else if(f===336){label='Canal / ditch';dash='3 5';color='#b9dbe8';}
+ else if(f===466){label='Swamp / marsh';dash='2 4';color='#80e0cb';}
+ else if(f===484){label='Wash / normally dry drainage channel';dash='2 5';color='#a9d8e3';}
+ else return null; // connectors and artificial paths do not establish actual mapped surface water.
+ return {label,color,dash,name:typeof v.gnis_name==='string'?v.gnis_name.trim():''};
+}
+function hq7138Polygons(g){return !g?[]:g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];}
+function hq7138Inside(pt,ring){
+ let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [x,y]=ring[i],[xx,yy]=ring[j];if((y>pt[1])!==(yy>pt[1])&&pt[0]<(xx-x)*(pt[1]-y)/(yy-y)+x)inside=!inside;}return inside;
+}
+function hq7138Cross(a,b,c,d){
+ const cross=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
+ const box=(p,q,r)=>r[0]>=Math.min(p[0],q[0])-1e-11&&r[0]<=Math.max(p[0],q[0])+1e-11&&r[1]>=Math.min(p[1],q[1])-1e-11&&r[1]<=Math.max(p[1],q[1])+1e-11;
+ const x=cross(a,b,c),y=cross(a,b,d),z=cross(c,d,a),w=cross(c,d,b),e=1e-14;
+ return ((x>e&&y< -e||x< -e&&y>e)&&(z>e&&w< -e||z< -e&&w>e))||Math.abs(x)<=e&&box(a,b,c)||Math.abs(y)<=e&&box(a,b,d)||Math.abs(z)<=e&&box(c,d,a)||Math.abs(w)<=e&&box(c,d,b);
+}
+function hq7138Hit(g,parcel){
+ const polygons=hq7138Polygons(parcel),wet=hq7138Polygons(g);
+ const lines=g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:wet.flat();
+ const pointIn=(pt,ps)=>ps.some(p=>hq7138Inside(pt,p[0])&&!p.slice(1).some(r=>hq7138Inside(pt,r)));
+ for(const l of lines){if(l.some(pt=>pointIn(pt,polygons)))return true;
+  for(let i=1;i<l.length;i++)for(const p of polygons)for(const r of p)for(let j=1;j<r.length;j++)if(hq7138Cross(l[i-1],l[i],r[j-1],r[j]))return true;}
+ return wet.length>0&&polygons.some(p=>p[0].some(pt=>pointIn(pt,wet)));
+}
+function hq7138HydroBounds(loc,parcel){
+ const pts=hq7138Polygons(parcel).flatMap(p=>p[0]||[]).filter(pt=>Array.isArray(pt)&&pt.length>=2&&pt.slice(0,2).every(Number.isFinite));
+ if(!pts.length)pts.push([loc[1],loc[0]]);
+ const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),padY=.004,padX=padY/Math.max(.3,Math.cos(loc[0]*Math.PI/180));
+ return [Math.min(...xs)-padX,Math.min(...ys)-padY,Math.max(...xs)+padX,Math.max(...ys)+padY].map(v=>v.toFixed(4));
+}
+async function hq7138HydroData(bounds){
+ const key=bounds.join(',');
+ if(hq7138HydroCache.has(key))return hq7138HydroCache.get(key);
+ const run=Promise.allSettled([6,9,12].map(async id=>{
+  const fields=id===6?'gnis_name,ftype,fcode':'GNIS_NAME,FTYPE,FCODE';
+  const params=new URLSearchParams({where:'1=1',geometry:key,geometryType:'esriGeometryEnvelope',inSR:'4326',outSR:'4326',spatialRel:'esriSpatialRelIntersects',outFields:fields,returnGeometry:'true',resultRecordCount:'2000',f:'geojson'});
+  const r=await fetch(HQ7138_NHD+'/'+id+'/query?'+params,{signal:AbortSignal.timeout(22000)});if(!r.ok)throw Error('USGS service '+r.status);
+  const j=await r.json();if(j.error||!Array.isArray(j.features))throw Error('USGS data unavailable');
+  return {features:j.features,partial:!!(j.exceededTransferLimit||j.properties?.exceededTransferLimit||j.features.length>=2000)};
+ })).then(results=>{
+  const ok=results.filter(r=>r.status==='fulfilled');
+  const data={features:ok.flatMap(r=>r.value.features),partial:ok.length!==results.length||ok.some(r=>r.value.partial),failed:!ok.length};
+  // Failed/partial searches can be retried; do not treat them as clear water conditions.
+  if(data.partial||data.failed)hq7138HydroCache.delete(key);return data;
+ });
+ hq7138HydroCache.set(key,run);while(hq7138HydroCache.size>32)hq7138HydroCache.delete(hq7138HydroCache.keys().next().value);return run;
+}
+const HQ7138_WATER_KEY='<div style="display:grid;gap:4px;font-size:.76rem"><span><i style="display:inline-block;width:20px;border-top:3px solid #70d9ff"></i> Perennial stream / river</span><span><i style="display:inline-block;width:20px;border-top:3px dashed #8ee3ee"></i> Intermittent / drainage</span><span><i style="display:inline-block;width:20px;border-top:3px dashed #b9dbe8"></i> Canal / ditch</span><span><i style="display:inline-block;width:20px;border-top:3px dotted #8ee3ee"></i> Ephemeral / dry wash / other flow</span><span><i style="display:inline-block;width:20px;height:8px;background:#39bdf480;border:1px solid #39bdf4"></i> Lake, pond, reservoir</span><span><i style="display:inline-block;width:20px;border-top:3px dotted #80e0cb"></i> Swamp / marsh</span><span>Faded lines / areas = nearby, not intersecting mapped outline.</span><span>Near-property USGS coverage only; present-day flow, ownership and unrecorded ravines are not verified.</span></div>';
+function hq7138WaterLayer(L,map,p,loc,matched=true){
+ const parcel=p?.parcelBoundary,hasParcel=hq7138Polygons(parcel).length>0;
+ const bounds=hq7138HydroBounds(loc,parcel);
+ const pane='hq7138Hydro';map.createPane(pane).style.zIndex='390';
+ let generation=0,disposed=false,loaded=false,status='Off',loadedStatus='',listener=null,canPlace=null,opened=null;
+ const group=L.layerGroup([],{attribution:'Water: USGS National Hydrography Dataset'});const tell=s=>{status=s;listener?.(s);};
+ group.on('add',async()=>{
+  if(loaded){tell(loadedStatus);return;}const seq=++generation;tell('Loading USGS water…');
+  const data=await hq7138HydroData(bounds);if(disposed||seq!==generation||!map.hasLayer(group))return;
+  if(data.failed){tell('USGS unavailable; water coverage unknown. Toggle to retry.');return;}
+  group.clearLayers();let count=0;
+  for(const f of data.features){const k=hq7138WaterKind(f.properties),g=f.geometry;if(!k||!g||!['LineString','MultiLineString','Polygon','MultiPolygon'].includes(g.type))continue;
+   const hit=hasParcel&&hq7138Hit(g,parcel),relation=!hasParcel?'Near mapped property location; no parcel outline':hit?(matched?'Intersects appraisal GIS parcel':'Intersects approximate saved outline'):'Nearby; outside mapped outline';
+   try{
+    const layer=L.geoJSON(f,{pane,style:{pane,color:k.color,dashArray:k.dash,weight:hit?3.5:2,opacity:hasParcel&&!hit ? .45 : .95,fillColor:k.color,fillOpacity:hasParcel&&!hit ? .13 : .28,bubblingMouseEvents:false},onEachFeature:(_,leaf)=>{
+      leaf.on('click',e=>{if(canPlace?.(e))return;L.DomEvent.stopPropagation(e);const el=document.createElement('div'),title=document.createElement('strong'),body=document.createElement('p'),note=document.createElement('small');
+       title.textContent=k.name?k.name+' · '+k.label:k.label;body.textContent=relation;note.textContent='USGS National Hydrography Dataset. Mapped feature, not a current flow or ownership finding. Dry ravines may be absent.';el.append(title,body,note);
+       opened=L.popup({maxWidth:340,minWidth:180,autoClose:true,closeButton:true,className:'hq719-map-popup'}).setLatLng(e.latlng).setContent(el).openOn(map);
+      });
+    }});layer.addTo(group);count++;
+   }catch{}
+  }
+  loaded=!data.partial;loadedStatus=(data.partial?'Partial USGS coverage · ':'')+(count?count+' mapped water features near property.':'No mapped water features returned; not proof of absence.')+(!hasParcel?' No parcel outline.':'');tell(loadedStatus);
+ });
+ group.on('remove',()=>{generation++;if(opened){map.closePopup(opened);opened=null;}tell('Off');});
+ map.once('unload',()=>{disposed=true;generation++;listener=null;opened=null;});
+ return {group,listen:fn=>{listener=fn;fn(status);},placement:fn=>{canPlace=fn;}};
+}
+function hq7138WaterKeyMarkup(){return '<details class="hq7138-natural-layers" style="margin:6px 0"><summary style="cursor:pointer;font-weight:700">Flood &amp; water layers</summary><div style="display:grid;gap:5px;margin-top:6px"><label><input type="checkbox" data-hq7138-fema> FEMA flood zones</label><small data-hq7138-fema-status>Off</small><small>FEMA effective zones: A / AE = 1% annual chance; shaded X = 0.2%; zoom in to see mapped zones.</small><details data-hq7138-fema-symbols hidden><summary>Official FEMA symbols</summary></details><label><input type="checkbox" data-hq7138-water> Water features (USGS)</label><small data-hq7138-water-status aria-live="polite">Off</small>'+HQ7138_WATER_KEY+'</div></details>';}
+let hq7138FemaLegendRequest=null;
+function hq7138FemaSymbols(root){
+ if(!hq7138FemaLegendRequest)hq7138FemaLegendRequest=fetch('https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/legend?f=json',{signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw Error('Legend unavailable');return r.json()}).then(j=>j.layers?.find(x=>x.layerId===28)?.legend||[]).catch(()=>{hq7138FemaLegendRequest=null;return []});
+ hq7138FemaLegendRequest.then(items=>{
+  if(!root?.isConnected||!items.length||root.childNodes.length>1)return;
+  for(const x of items){if(typeof x.imageData!=='string'||x.imageData.length>50000||!(/^[A-Za-z0-9+/=]+$/).test(x.imageData))continue;const row=document.createElement('div'),img=document.createElement('img');img.alt='';img.src='data:image/png;base64,'+x.imageData;img.style.cssText='width:16px;height:16px;vertical-align:middle;margin-right:4px';row.append(img,document.createTextNode(x.label||'FEMA symbol'));root.append(row);}
+ });
+}
+function hq7138BindWaterKey(m,root){
+ const f=root.querySelector('[data-hq7138-fema]'),w=root.querySelector('[data-hq7138-water]');if(!f||!w)return;
+ const map=m.map,water=m.water,fema=m.fema;fema.hq7138Sidebar=true;const fs=root.querySelector('[data-hq7138-fema-status]'),ws=root.querySelector('[data-hq7138-water-status]');
+ const symbols=root.querySelector('[data-hq7138-fema-symbols]');let errors=0,tiles=0;
+ const sync=()=>{f.checked=map.hasLayer(fema);if(symbols){symbols.hidden=!f.checked;if(f.checked&&symbols.open)hq7138FemaSymbols(symbols);}w.checked=map.hasLayer(water.group);fs.textContent=!f.checked?'Off':map.getZoom()<14?'Zoom in to display flood zones.':errors?'Some FEMA tiles unavailable; no clearance implied.':tiles?'FEMA flood zones displayed.':'Loading FEMA…';};
+ for(const [box,layer] of [[f,fema],[w,water.group]])box.addEventListener('change',()=>{if(box.checked)layer.addTo(map);else map.removeLayer(layer);sync();});
+ symbols?.addEventListener('toggle',()=>{if(symbols.open&&map.hasLayer(fema))hq7138FemaSymbols(symbols)});water.listen(s=>ws.textContent=s);map.on('overlayadd overlayremove zoomend',sync);
+ fema.on('loading',()=>{errors=0;tiles=0;sync();}).on('tileload',()=>{tiles++;sync();}).on('tileerror',()=>{errors++;sync();});sync();
+}
+
+function hq7138ExploreFema(L,map){
+ const pane=map.createPane('hq7138Fema');pane.style.zIndex='350';pane.style.pointerEvents='none';
+ const Tile=L.TileLayer.extend({getTileUrl(coords){const edge=20037508.342789244,n=2**coords.z,step=2*edge/n,x=((coords.x%n)+n)%n,y=coords.y,bbox=[-edge+x*step,edge-(y+1)*step,-edge+(x+1)*step,edge-y*step];return 'https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/export?bbox='+encodeURIComponent(bbox.join(','))+'&bboxSR=3857&imageSR=3857&size=256%2C256&layers=show%3A28&format=png32&transparent=true&f=image';}});
+ return new Tile('',{pane:'hq7138Fema',opacity:.66,minZoom:14,maxZoom:20,keepBuffer:1,updateWhenIdle:true,attribution:'Flood zones: FEMA NFHL (effective)'});
+}
+
+function lifestyle(p){return '<div class="detailbox" style="padding:15px"><h2 class="about-header" style="margin:3px 0 7px">Picture life here</h2><p>'+esc(cleanConsumer(p.lifestyle?.['Overall outlook']||p.blurb))+'</p><p class="dim" style="margin-top:8px">Open a topic or a matching map key to zoom in; click a map item for the evidence. Conceptual sites are not surveys or approvals.</p></div><div class="map-shell"><div id="lifeSide" class="life-side">'+Object.entries(p.lifestyle||{}).filter(([k])=>k!=='Overall outlook').map(([k,v])=>'<details class="life-topic" data-life="'+esc(categoryFor(k))+'"><summary>'+esc(k)+'</summary><p>'+esc(cleanConsumer(v))+'</p></details>').join('')+'</div><div class="life-map"><div class="map-toolbar"><button data-maphome="">Property view</button><button data-mapbase="hybrid" aria-pressed="true">Hybrid</button><button data-mapbase="aerial" aria-pressed="false">Esri aerial</button><button data-mapbase="usgs" aria-pressed="false">USGS aerial</button><button data-mapbase="street" aria-pressed="false">Road map</button><span class="dim" id="mapStatus">Loading saved map…</span></div><div class="map-area"><div id="mapCanvas" class="mapcanvas" aria-label="Interactive Lifestyle map"></div><div class="maplegend"><div id="mapLegend"><h4>Map key</h4></div>'+hq7138WaterKeyMarkup()+'</div></div><details class="map-foot hq7138-map-info"><summary>Map information</summary><div>Lime outline = appraisal GIS (not a legal survey). Dashed blue = modeled road-access route. Markings are saved property-specific findings; inferred and conceptual locations are labeled. '+esc(p.boundary?.note||(!p.boundary?'Boundary not verified; no invented outline.':''))+'</div></details></div></div>'}
 
 function ownerNotes(p){
  let criterion=[];for(let n of ['Rich','Tiffany'])for(const h of seed[n]?.criterion?.[p.id]||[])criterion.push({...h,name:n});const highlights=allHL(p);
@@ -425,7 +543,7 @@ async function initMap(p){
  try{const found=await maps();if(!current||current.id!==p.id||tab!=='lifestyle'||!$('mapCanvas'))return;
  if(!window.L){$('mapStatus').textContent='Map library unavailable';$('mapCanvas').innerHTML='<p class="map-inactive">Map could not load. The saved lifestyle research remains available on the left.</p>';return}
  if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)){$('mapStatus').textContent='No saved map location';return} map=L.map('mapCanvas',{zoomControl:true,maxZoom:20,zoomSnap:.25,zoomDelta:.75,zoomAnimation:!matchMedia('(prefers-reduced-motion: reduce)').matches,fadeAnimation:!matchMedia('(prefers-reduced-motion: reduce)').matches,scrollWheelZoom:true,preferCanvas:true}).setView([p.lat,p.lon],15);
- setMapBase(hq71214ExploreChoice);mapGroup=L.layerGroup().addTo(map);
+ setMapBase(hq71214ExploreChoice);mapGroup=L.layerGroup().addTo(map);const fema=hq7138ExploreFema(L,map),water=hq7138WaterLayer(L,map,{parcelBoundary:p.boundary},[p.lat,p.lon],false);hq7138BindWaterKey({map,fema,water},document);
  let home=L.circleMarker([p.lat,p.lon],{radius:6,color:'#fff',fillColor:'#c4ef80',fillOpacity:1,weight:2}).addTo(map).bindPopup('<b>'+esc(p.address)+'</b>Saved listing pin; not a surveyed driveway.');
  if(p.boundary?.coordinates){try{const layer=L.geoJSON({type:'Feature',geometry:{type:p.boundary.type||'Polygon',coordinates:p.boundary.coordinates},properties:{}},{style:{color:'#cbf782',weight:3,fillOpacity:.055}}).addTo(map);mapLayer=layer;if(layer.getBounds().isValid())map.fitBounds(layer.getBounds(),{maxZoom:(hq71214ExploreBases?.nativeZoom()||19),padding:[35,35]})}catch{}}
  let rows=found[p.id]||[];mapEntries=Object.fromEntries(rows.map(r=>[r.id,r]));
@@ -453,17 +571,17 @@ async function focusMap(id){if(!map||!mapEntries[id])return;let r=mapEntries[id]
 function popup(title,html){disposeMap();current=null;$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('dialog').showModal()}
 function showCompare(){if(compare.length!==2)return;let a=compare.map(prop);popup('Compare your homes','<p class="dim" style="margin-bottom:12px">See tradeoffs without turning the decision into a scorecard.</p><div class="comparegrid">'+a.map(p=>'<div class="comparecol">'+img(p)+'<h3>'+esc(p.address)+'</h3><div class="price">'+money(p.price)+'</div><div class="comparison"><span>Land</span><b>'+p.acres+' acres</b></div><div class="comparison"><span>Work drive</span><b>'+(p.commute==null?'Drive unverified':p.commute+' min to Kerrville VA')+'</b></div><div class="comparison"><span>Appeal</span>'+esc(cleanConsumer(p.blurb))+'</div>'+alertsMarkup(p)+'<button data-open="'+esc(p.id)+'" style="width:100%;margin-top:10px">Explore home</button></div>').join('')+'</div><div class="detailbox"><h3>Difference at a glance</h3><p>'+esc(a.some(p=>p.price==null)?'At least one price is unverified.':a[0].price===a[1].price?'Same saved asking price.':(a[0].price<a[1].price?a[0].address:a[1].address)+' costs '+money(Math.abs(a[0].price-a[1].price))+' less at the saved asking price.')+' '+esc(a.some(p=>p.commute==null)?'At least one commute is unverified.':a[0].commute===a[1].commute?'Same modeled commute.':(a[0].commute<a[1].commute?a[0].address:a[1].address)+' is '+Math.abs(a[0].commute-a[1].commute)+' minutes closer to Kerrville VA.')+'</p></div>')}
 $('recentBtn').onclick=$('titleRecentBtn').onclick=()=>ask('whatsChanged');
-$('allHomesBack').onclick=()=>showScope('all');$('explore').onclick=()=>showScope('all');$('full').onclick=()=>ask('close');$('queueBtn').onclick=()=>showScope('queue');$('savedBtn').onclick=()=>showScope('fav');$('search').oninput=()=>{if(scope==='fav'&&$('search').value.trim()){const q=$('search').value.toLowerCase();for(const p of props)if(favoriteGroup(p)&&[p.address,p.city,...(p.highlights||[])].join(' ').toLowerCase().includes(q))favExpanded[favoriteGroup(p)]=true}render()};$('sort').onchange=render;$('compareOpen').onclick=showCompare;$('compareClear').onclick=()=>{compare=[];render()};$('close').onclick=()=>$('dialog').close();$('dialog').addEventListener('close',()=>{disposeMap();render()});$('dialog').addEventListener('click',e=>{if(e.target===$('dialog'))$('dialog').close()});
-document.addEventListener('focusout',e=>{if(e.target.matches('[data-preference]')&&!$('dialog').open)setTimeout(()=>{if(!document.activeElement?.matches('[data-preference]'))render()},0)});
+$('allHomesBack').onclick=()=>showScope('all');$('explore').onclick=()=>showScope('all');$('full').onclick=()=>ask('close');$('queueBtn').onclick=()=>showScope('queue');$('savedBtn').onclick=()=>showScope('fav');$('search').oninput=()=>{if(scope==='fav'&&$('search').value.trim()){const q=$('search').value.toLowerCase();for(const p of props)if(favoriteGroup(p)&&[p.address,p.city,...(p.highlights||[])].join(' ').toLowerCase().includes(q))favExpanded[favoriteGroup(p)]=true}render()};$('sort').onchange=render;$('intentFilter').onchange=render;$('compareOpen').onclick=showCompare;$('compareClear').onclick=()=>{compare=[];render()};$('close').onclick=()=>$('dialog').close();$('dialog').addEventListener('close',()=>{disposeMap();render()});$('dialog').addEventListener('click',e=>{if(e.target===$('dialog'))$('dialog').close()});
+document.addEventListener('focusout',e=>{if(e.target.matches('[data-preference],[data-intent]')&&!$('dialog').open)setTimeout(()=>{if(!document.activeElement?.matches('[data-preference],[data-intent]'))render()},0)});
 document.addEventListener('input',e=>{if(!current)return;if(e.target.dataset.noteInput&&canEditWho(e.target.dataset.noteInput)){const who=e.target.dataset.noteInput,k=noteKey(current.id,who),old=noteDrafts.get(k);noteDrafts.set(k,{expected:old?.expected??state.notes[who][current.id]??'',value:e.target.value})}if(e.target.id==='hlText'&&hlDraft)hlDraft.value=e.target.value});
-document.addEventListener('change',e=>{if(e.target.id==='hlKind'&&hlDraft)hlDraft.kind=e.target.value;let sel=e.target.closest('[data-preference]');if(!sel)return;const p=prop(sel.dataset.preference),value=sel.value,who=sel.dataset.who||state.person;if(!p||!preferences.includes(value)||!canEditWho(who))return;sel.value=prefOf(p,who);if(value!==prefOf(p,who))mutate('preference',p.id,{who,value})});
+document.addEventListener('change',e=>{if(e.target.id==='hlKind'&&hlDraft)hlDraft.kind=e.target.value;let intent=e.target.closest('[data-intent]');if(intent){const p=prop(intent.dataset.intent),value=intent.value;if(!p||!intentOptions.some(x=>x[0]===value)||p.intentEditable===false)return;intent.value=p.intent||'Watchlist';if(value!==intent.value)mutate('intent',p.id,{value});return}let sel=e.target.closest('[data-preference]');if(!sel)return;const p=prop(sel.dataset.preference),value=sel.value,who=sel.dataset.who||state.person;if(!p||!preferences.includes(value)||!canEditWho(who))return;sel.value=prefOf(p,who);if(value!==prefOf(p,who))mutate('preference',p.id,{who,value})});
 document.addEventListener('click',e=>{
  let b=e.target.closest('button,[data-open]');if(!b)return;let d=b.dataset;
  if(d.couchToggle!==undefined){requestCouch();return}
  if(d.favToggle&&Object.hasOwn(favExpanded,d.favToggle)){const k=d.favToggle,group=b.closest('[data-fav-group]');favExpanded[k]=!favExpanded[k];b.setAttribute('aria-expanded',String(favExpanded[k]));if(group)group.dataset.expanded=String(favExpanded[k]);return}
  if(d.filter){filter=d.filter;render()}
  if(d.open){if($('dialog').open)$('dialog').close();openProperty(d.open)}
- if(d.inquiry){let p=prop(d.inquiry);if(p)mutate('inquiry',p.id,{value:!isInquiry(p)})}
+ 
  if(d.alert)ask('alert',d.alert);if(d.risk)ask('risk',d.risk);
  if(d.hqHighlights)ask('highlights',d.hqHighlights);
  if(d.hqDetails)ask('details',d.hqDetails);
