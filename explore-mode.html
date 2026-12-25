@@ -123,6 +123,12 @@ main.explore-faves-mode{max-width:1800px}
  .fav-group .fav-lists:not(.fav-one-list){grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
+.preference-control select:has(option:checked[value="Favorite"]),.preference-control select option[value="Favorite"]{color:#ffd64a!important}
+.preference-control select:has(option:checked[value="Love"]),.preference-control select option[value="Love"]{color:#ff799b!important}
+.preference-control select:has(option:checked[value="Like"]),.preference-control select option[value="Like"]{color:#b3e7ad!important}
+.preference-control select:has(option:checked[value="Okay / Compromise"]),.preference-control select option[value="Okay / Compromise"]{color:#e6ce95!important}
+.preference-control select:has(option:checked[value="Not Yet Rated"]),.preference-control select option[value="Not Yet Rated"]{color:#aab9b1!important}
+.fav-group h3,.fav-group .fav-accordion{color:#ffd64a!important}
 </style></head><body>
 <header><div class="bar"><div class="brand"><div class="logo" aria-hidden="true">⌂</div><div><strong>Homestead HQ</strong><small>Rich &amp; Tiffany · HQ Preview</small></div></div><div class="toggle"><button id="full" aria-pressed="false">Main HQ</button><button id="explore" aria-pressed="true">Explore Mode</button><button id="titleRecentBtn" aria-pressed="false">What’s Changed</button></div><div class="person"><label class="label" for="person">Viewing as</label><select id="person"><option>Tiffany</option><option>Rich</option></select><button type="button" class="couch-toggle" data-couch-toggle hidden aria-pressed="false">🛋️ Couch: Off</button></div></div></header>
 <main id="main">
@@ -184,7 +190,7 @@ function updateControlValues(id){const p=prop(id);if(!p)return;document.querySel
 function setOwnerData(m){for(const n of ['Rich','Tiffany']){if(m.notes&&Object.hasOwn(m.notes,n))state.notes[n][m.id]=m.notes[n];if(m.photoHL&&Object.hasOwn(m.photoHL,n))state.photoHL[n][m.id]=Array.isArray(m.photoHL[n])?m.photoHL[n]:[];if(m.criterion&&Object.hasOwn(m.criterion,n)){seed[n]??={criterion:{}};seed[n].criterion[m.id]=m.criterion[n]||[]}}}
 function isInquiry(p){return /^serious inquiry$/i.test(String(p?.intent||''))}
 const preferences=['Not Yet Rated','Favorite','Love','Like','Okay / Compromise'];
-const preferenceIcons={'Not Yet Rated':'☆','Favorite':'★','Love':'♥','Like':'👍','Okay / Compromise':'🤝'};
+const preferenceIcons={'Not Yet Rated':'–','Favorite':'★','Love':'♥','Like':'👍','Okay / Compromise':'🤝'};
 function prefOf(p,who=state.person){const v=p?.preferences?.[who]??(who===state.person?p?.preference:undefined);return preferences.includes(v)?v:(v?'Not Yet Rated':state.favorites[who]?.includes(p?.id)?'Favorite':'Not Yet Rated')}
 function preferenceMarkup(p){
  const persons=editingPeople(),one=who=>'<label class="preference-control"><span>'+esc(persons.length===2?who+' preference':'Your preference')+'</span><select data-preference="'+esc(p.id)+'" data-who="'+esc(who)+'" aria-label="'+esc((persons.length===2?who:'Your')+' preference for '+p.address)+'" '+(pending.has(p.id)?'disabled aria-busy="true"':p.editable===false||!canEditWho(who)?'disabled':'')+'>'+preferences.map(value=>'<option value="'+esc(value)+'" '+(prefOf(p,who)===value?'selected':'')+'>'+esc(preferenceIcons[value]+' '+value)+'</option>').join('')+'</select></label>';
